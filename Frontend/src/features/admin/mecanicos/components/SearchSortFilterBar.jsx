@@ -1,4 +1,4 @@
-import { Search, ArrowUpDown, Filter, Download } from "lucide-react";
+import { Search, ArrowUpDown, Filter, Download, X } from "lucide-react";
 import { especialidades } from "../services/mecanicosData";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 import { FilterOptionsList } from "../../../../shared/ui/filter-options-list";
@@ -46,6 +46,18 @@ export function SearchSortFilterBar({
           {showFilters && (
             <div className="absolute right-0 top-full z-50 mt-2">
               <div className="grid w-[min(20rem,calc(100vw-2rem))] grid-cols-2 gap-2 rounded-lg border border-border bg-popover p-2 shadow-lg">
+                <div className="col-span-2 flex items-center justify-between px-1">
+                  <span className="text-sm font-medium">Filtros</span>
+                  <button
+                    type="button"
+                    onClick={() => onToggleFilters(false)}
+                    aria-label="Cerrar filtros"
+                    title="Cerrar filtros"
+                    className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
                 <FilterOptionsList
                   className="w-full"
                   value={filterEstado}
