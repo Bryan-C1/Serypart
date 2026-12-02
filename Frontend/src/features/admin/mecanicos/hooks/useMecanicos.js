@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createMecanico, getMecanicos, updateMecanico } from "../services/mecanicosService";
-import { emptyForm } from "../services/mecanicosData";
+import { emptyForm, estadoConfig } from "../services/mecanicosData";
+import { getEmailValidation } from "../utils/emailValidation";
 
 const itemsPerPage = 10;
 
@@ -86,6 +87,35 @@ export function useMecanicos() {
     }
   });
 
+  const handleExportar = async () => {
+    const XLSX = await import("@e965/xlsx");
+    const headers = [
+      "Tipo de documento",
+      "Número de documento",
+      "Nombre",
+      "Apellido",
+      "Teléfono",
+      "Dirección",
+      "Especialidad",
+      "Estado",
+    ];
+    const rows = sortedMecanicos.map((mecanico) => [
+      mecanico.tipoDocumento || "—",
+      mecanico.numeroDocumento || "—",
+      mecanico.nombre || "—",
+      mecanico.apellido || "—",
+      mecanico.telefono || "—",
+      mecanico.direccion || "—",
+      mecanico.especialidad || "—",
+      estadoConfig[mecanico.estado]?.label || mecanico.estado || "—",
+    ]);
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    worksheet["!cols"] = headers.map((header) => ({ wch: header.length + 4 }));
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "Mecánicos");
+    XLSX.writeFile(workbook, "mecanicos.xlsx");
+  };
+
   const totalPages = Math.max(Math.ceil(sortedMecanicos.length / itemsPerPage), 1);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -128,6 +158,11 @@ export function useMecanicos() {
 
   const handleGuardarNuevo = async () => {
     if (!formData.nombre.trim()) return;
+    const emailValidation = getEmailValidation(formData.email);
+    if (!emailValidation.valid) {
+      setFormError(emailValidation.message);
+      return;
+    }
     const created = await runMutation(() => createMecanico(formData));
     if (!created) return;
     setMecanicos((current) => [...current, created]);
@@ -139,13 +174,18 @@ export function useMecanicos() {
   const handleEditar = (m) => {
     setFormError("");
     setSelectedMecanico(m);
-    setFormData({ ...m, apellido: m.apellido ?? "", tipoDocumento: m.tipoDocumento ?? "V", numeroDocumento: m.numeroDocumento ?? "", notas: m.notas ?? "" });
+    setFormData({ ...m, apellido: m.apellido ?? "", tipoDocumento: m.tipoDocumento ?? "CC", numeroDocumento: m.numeroDocumento ?? "", notas: m.notas ?? "" });
     setShowDetailModal(false);
     setShowEditModal(true);
   };
 
   const handleGuardarEdicion = async () => {
     if (!selectedMecanico || !formData.nombre.trim()) return;
+    const emailValidation = getEmailValidation(formData.email);
+    if (!emailValidation.valid) {
+      setFormError(emailValidation.message);
+      return;
+    }
     const data = { ...formData, estado: selectedMecanico.estado === "anulado" ? "anulado" : formData.estado };
     const updated = await runMutation(() => updateMecanico(selectedMecanico.id, data));
     if (!updated) return;
@@ -201,6 +241,6 @@ export function useMecanicos() {
     handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleAnular, handleConfirmarAnular,
-    handleToggleEstado, handleReactivar, closeAll,
+    handleToggleEstado, handleReactivar, handleExportar, closeAll,
   };
 }

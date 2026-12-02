@@ -3,7 +3,8 @@ import { apiRequest } from "../../../../shared/services/api";
 let mecanicosCache = [];
 
 function fromApi(mecanico) {
-  const tipoDocumento = mecanico.tipo_documento || "V";
+  const rawTipoDocumento = mecanico.tipo_documento || "CC";
+  const tipoDocumento = rawTipoDocumento === "V" ? "CC" : rawTipoDocumento;
   const numeroDocumento = mecanico.numero_documento || "";
   return {
     id: Number(mecanico.id_mecanico ?? mecanico.id),

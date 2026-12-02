@@ -8,7 +8,7 @@ const ESTADOS = ["todos", "activo", "inactivo", "vacaciones", "anulados"];
 export function SearchSortFilterBar({
   searchTerm, onSearchChange, sortBy, onSortChange,
   showFilters, onToggleFilters, filterEstado, onFilterEstadoChange,
-  filterEspecialidad, onFilterEspecialidadChange, onClearFilters,
+  filterEspecialidad, onFilterEspecialidadChange, onClearFilters, onExport,
 }) {
   return (
     <>
@@ -75,7 +75,11 @@ export function SearchSortFilterBar({
             </div>
           )}
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors">
+        <button
+          type="button"
+          onClick={onExport}
+          className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+        >
           <Download className="w-5 h-5" />
           Exportar
         </button>

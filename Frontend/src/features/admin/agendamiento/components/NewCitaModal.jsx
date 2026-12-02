@@ -7,6 +7,16 @@ import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 
 const emptyForm = { id_vehiculo: "", id_cliente: "", fecha_cita: "", hora_cita: "", estado: "programada", observaciones: "" };
 
+function hasAppointmentAtTime(citas, mechanicId, date, time, excludedAppointmentId) {
+  return citas.some((cita) => (
+    String(cita.id_mecanico) === String(mechanicId)
+    && String(cita.id) !== String(excludedAppointmentId)
+    && String(cita.fecha_cita || "").slice(0, 10) === date
+    && String(cita.hora_cita || "").slice(0, 5) === time
+    && !["completada", "cancelada"].includes(String(cita.estado || "").toLowerCase())
+  ));
+}
+
 export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, citas, catalogs, catalogsLoading, catalogsError, onRefreshCatalogs, saving }) {
   const [form, setForm] = useState({ ...emptyForm, id_mecanico: "" });
   const [serviciosSeleccionados, setServiciosSeleccionados] = useState([]);
@@ -89,7 +99,18 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
       const attendance = asistenciasFecha.find((row) => row.id_mecanico === Number(current.id_mecanico));
       const timeIsAvailable = !attendance || !hora_cita
         || (hora_cita >= attendance.hora_inicio && hora_cita < attendance.hora_fin);
-      return { ...current, hora_cita, id_mecanico: timeIsAvailable ? current.id_mecanico : "" };
+      const mechanicIsAvailable = !hasAppointmentAtTime(
+        citas,
+        current.id_mecanico,
+        current.fecha_cita,
+        hora_cita,
+        initialData?.id,
+      );
+      return {
+        ...current,
+        hora_cita,
+        id_mecanico: timeIsAvailable && mechanicIsAvailable ? current.id_mecanico : "",
+      };
     });
   };
 
@@ -156,10 +177,12 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
     if (form.hora_cita && (form.hora_cita < attendance.hora_inicio || form.hora_cita >= attendance.hora_fin)) {
       return false;
     }
-    const ocupado = citas.some((cita) =>
-      String(cita.id_mecanico) === String(mecanico.id)
-      && String(cita.id) !== String(initialData?.id)
-      && !["completada", "cancelada"].includes(cita.estado)
+    const ocupado = hasAppointmentAtTime(
+      citas,
+      mecanico.id,
+      form.fecha_cita,
+      form.hora_cita,
+      initialData?.id,
     );
     if (ocupado) return false;
     return mecanico.estado === "activo" || String(mecanico.id) === String(form.id_mecanico);

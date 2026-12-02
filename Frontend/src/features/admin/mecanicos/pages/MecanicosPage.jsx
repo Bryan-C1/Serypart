@@ -22,6 +22,7 @@ export default function MecanicosPage() {
     showModal, showDetailModal, showEditModal, showAnularModal,
     selectedMecanico, formData, setFormData,
     handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
+    handleExportar,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleAnular, handleConfirmarAnular,
     handleToggleEstado, closeAll,
@@ -62,6 +63,7 @@ export default function MecanicosPage() {
           filterEspecialidad={filterEspecialidad}
           onFilterEspecialidadChange={handleFilterEspecialidadChange}
           onClearFilters={clearFilters}
+          onExport={handleExportar}
         />
 
         {loading

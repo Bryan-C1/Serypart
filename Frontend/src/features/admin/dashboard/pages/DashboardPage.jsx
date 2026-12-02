@@ -11,6 +11,7 @@ import { ServicesPieChart } from "../components/ServicesPieChart";
 import { RecentActivityList } from "../components/RecentActivityList";
 import { UpcomingAppointmentsCard } from "../components/UpcomingAppointmentsCard";
 import { InventoryAlertsGrid } from "../components/InventoryAlertsGrid";
+import { LiquidacionesPanel } from "../components/LiquidacionesPanel";
 import {
   getPeriodoLabel,
   getPeriodRange,
@@ -27,6 +28,8 @@ export default function DashboardPage() {
   const [view, setView] = useState("month");
   const [periodDate, setPeriodDate] = useState(() => new Date());
   const [dashboardData, setDashboardData] = useState(null);
+  const [liquidationSummary, setLiquidationSummary] = useState(null);
+  const [liquidationRangeLabel, setLiquidationRangeLabel] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -130,7 +133,19 @@ export default function DashboardPage() {
         </div>
       ) : dashboardData && (
         <>
-          <StatsRow data={dashboardData} range={range} view={view} />
+          <StatsRow
+            data={dashboardData}
+            range={range}
+            view={view}
+            liquidationSummary={liquidationSummary}
+            liquidationRangeLabel={liquidationRangeLabel}
+          />
+
+          <LiquidacionesPanel
+            dashboardRange={range}
+            onSummaryChange={setLiquidationSummary}
+            onRangeLabelChange={setLiquidationRangeLabel}
+          />
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <SalesBarChart sales={dashboardData.ventas} view={view} range={range} periodLabel={periodLabel} />

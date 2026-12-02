@@ -45,6 +45,13 @@ Si `agendamiento.id_mecanico` tiene una clave foránea heredada hacia
 `usuarios.id_usuario`, aplica `migrations/011_agendamiento_mecanicos_fk.sql`
 para enlazar las citas con `mecanicos.id_mecanico` y conservar las asignaciones
 de mecánicos existentes.
+Aplica `migrations/013_clientes_auto_increment.sql` para que la clave primaria
+de `clientes` se genere automáticamente al registrar clientes independientes;
+la migración conserva y actualiza las referencias del ID legado `0`.
+El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
+El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
+con servicios asociada a un mecánico y a un día con asistencia, suma sus subtotales
+de servicios (sin repuestos) y no requiere crear tablas ni ejecutar una migración nueva.
 
 ## 2. Ejecutar
 

@@ -35,7 +35,7 @@ function getMechanicId(data, required = true) {
 
 function handleDuplicateMechanic(error) {
   if (error.code !== 'ER_DUP_ENTRY') throw error;
-  const conflict = new Error('El mecánico seleccionado ya tiene una cita pendiente de completar.');
+  const conflict = new Error('El mecánico seleccionado ya tiene una cita en esa fecha y hora.');
   conflict.status = 409;
   throw conflict;
 }
@@ -70,6 +70,29 @@ async function validateMechanicAttendance(connection, mechanicId, date, time) {
     const error = new Error(
       `La hora de la cita debe estar dentro de la asistencia del mecánico (${rows[0].hora_inicio}–${rows[0].hora_fin}).`
     );
+    error.status = 409;
+    throw error;
+  }
+}
+
+async function validateMechanicAvailability(connection, mechanicId, date, time, excludedAppointmentId = null) {
+  const excludedAppointmentClause = excludedAppointmentId === null ? '' : `AND ${PK} <> ?`;
+  const values = [mechanicId, date, time];
+  if (excludedAppointmentId !== null) values.push(excludedAppointmentId);
+  const [rows] = await connection.query(
+    `SELECT ${PK}
+       FROM ${TABLE}
+      WHERE id_mecanico = ?
+        AND fecha_cita = ?
+        AND hora_cita = ?
+        AND LOWER(estado) NOT IN ('completada', 'cancelada')
+        ${excludedAppointmentClause}
+      LIMIT 1
+      FOR UPDATE`,
+    values
+  );
+  if (rows.length > 0) {
+    const error = new Error('El mecánico seleccionado ya tiene una cita en esa fecha y hora.');
     error.status = 409;
     throw error;
   }
@@ -186,6 +209,7 @@ async function create(data) {
     await validateMechanic(connection, mechanicId);
     if (data.estado !== 'cancelada') {
       await validateMechanicAttendance(connection, mechanicId, data.fecha_cita, data.hora_cita);
+      await validateMechanicAvailability(connection, mechanicId, data.fecha_cita, data.hora_cita);
     }
     const [result] = await connection.query(
       `INSERT INTO ${TABLE} (id_servicio, id_vehiculo, id_usuario, id_cliente, id_mecanico, fecha_cita, hora_cita, estado, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -237,8 +261,15 @@ async function update(id, data) {
     const scheduleChanged = Number(assignedMechanicId) !== Number(existingAppointments[0].id_mecanico)
       || data.fecha_cita !== existingAppointments[0].fecha_cita
       || String(data.hora_cita || '').slice(0, 5) !== existingAppointments[0].hora_cita;
-    if (data.estado !== 'cancelada' && scheduleChanged) {
+    const wasInactive = ['completada', 'cancelada'].includes(
+      String(existingAppointments[0].estado || '').toLowerCase()
+    );
+    const willBeActive = !['completada', 'cancelada'].includes(
+      String(data.estado || '').toLowerCase()
+    );
+    if (willBeActive && (scheduleChanged || wasInactive)) {
       await validateMechanicAttendance(connection, assignedMechanicId, data.fecha_cita, data.hora_cita);
+      await validateMechanicAvailability(connection, assignedMechanicId, data.fecha_cita, data.hora_cita, id);
     }
     await connection.query(
       `UPDATE ${TABLE} SET id_servicio = ?, id_vehiculo = ?, id_usuario = ?, id_cliente = ?, id_mecanico = COALESCE(?, id_mecanico), fecha_cita = ?, hora_cita = ?, estado = ?, observaciones = ?, fecha_registro = ? WHERE ${PK} = ?`,

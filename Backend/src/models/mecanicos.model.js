@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { getEmailValidation } = require('./mecanicos-email-validation');
 
 const TABLE = 'mecanicos';
 const PK = 'id_mecanico';
@@ -14,16 +15,41 @@ function validationError(message) {
 
 function validate(data) {
   const nombre = String(data.nombre || '').trim();
-  const email = String(data.email || '').trim();
+  const apellido = String(data.apellido || '').trim();
+  const email = String(data.email ?? '');
+  const telefono = String(data.telefono || '').trim();
+  const direccion = String(data.direccion || '').trim();
+  const tipoDocumento = String(data.tipo_documento || '').trim();
+  const numeroDocumento = String(data.numero_documento || '').trim();
   if (!nombre) throw validationError('El nombre del mecánico es obligatorio.');
-  if (nombre.length > 30 || String(data.apellido || '').length > 30) {
+  if (!apellido) throw validationError('El apellido del mecánico es obligatorio.');
+  if (nombre.length < 2 || nombre.length > 30 || apellido.length < 2 || apellido.length > 30) {
     throw validationError('El nombre y apellido deben tener máximo 30 caracteres.');
   }
-  if (email.length > 50 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw validationError('Ingresa un correo electrónico válido de máximo 50 caracteres.');
+  const emailValidation = getEmailValidation(email);
+  if (!emailValidation.valid) {
+    throw validationError(emailValidation.message);
   }
-  if (String(data.telefono || '').length > 20 || String(data.direccion || '').length > 255) {
-    throw validationError('El teléfono o la dirección exceden el máximo permitido.');
+  if (!/^[0-9]{7,10}$/.test(telefono)) {
+    throw validationError('El teléfono debe contener entre 7 y 10 dígitos.');
+  }
+  if (direccion.length < 5 || direccion.length > 255) {
+    throw validationError('La dirección debe tener entre 5 y 255 caracteres.');
+  }
+  if (!['CC', 'CE', 'NIT', 'Pasaporte'].includes(tipoDocumento)) {
+    throw validationError('El tipo de documento no es válido.');
+  }
+  if (tipoDocumento === 'CC' && !/^[0-9]{3,10}$/.test(numeroDocumento)) {
+    throw validationError('La cédula de ciudadanía debe contener entre 3 y 10 dígitos.');
+  }
+  if (tipoDocumento === 'CE' && !/^[0-9]{4,7}$/.test(numeroDocumento)) {
+    throw validationError('La cédula de extranjería debe contener entre 4 y 7 dígitos.');
+  }
+  if (tipoDocumento === 'NIT' && !/^(?:[0-9]{9}|[0-9]{10}|[0-9]{9}-[0-9]|[0-9]{10}-[0-9]|[0-9]{3}\.[0-9]{3}\.[0-9]{3}(?:-[0-9])?)$/.test(numeroDocumento)) {
+    throw validationError('El NIT debe tener 9 o 10 dígitos, con opcional dígito de verificación.');
+  }
+  if (tipoDocumento === 'Pasaporte' && !/^[A-Za-z0-9]{6,9}$/.test(numeroDocumento)) {
+    throw validationError('El pasaporte debe contener entre 6 y 9 caracteres alfanuméricos.');
   }
   const estados = ['activo', 'inactivo', 'vacaciones', 'anulado'];
   if (data.estado && !estados.includes(data.estado)) {
@@ -36,11 +62,7 @@ function validate(data) {
 
 function normalizeDocument(value) {
   if (value == null || value === '') return null;
-  const document = Number(value);
-  if (!Number.isSafeInteger(document) || document < 0 || document > 2147483647) {
-    throw validationError('El número de documento no es válido.');
-  }
-  return document;
+  return String(value).trim();
 }
 
 function handleDuplicate(error) {
@@ -101,7 +123,7 @@ async function create(data) {
        VALUES (?, ?, ?, ?, CURDATE(), ?, NULL, ?, 'activo', ?, ?)`,
       [
         String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
-        data.tipo_documento || 'V', String(data.email).trim(),
+        data.tipo_documento || 'CC', String(data.email).trim(),
         data.telefono || '', idRol, data.direccion || '',
       ]
     );
@@ -145,7 +167,7 @@ async function update(id, data) {
     ];
     const userValues = [
       String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
-      data.tipo_documento || 'V', String(data.email).trim(), data.telefono || '',
+      data.tipo_documento || 'CC', String(data.email).trim(), data.telefono || '',
       data.estado || 'activo', data.direccion || '',
     ];
     await connection.query(
