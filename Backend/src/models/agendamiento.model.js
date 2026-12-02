@@ -6,6 +6,21 @@ const { addVehicleHistory } = require('../services/vehicle-history.service');
 const TABLE = 'agendamiento';
 const PK = 'id_agendamiento';
 
+function getCancellationReason(value) {
+  const reason = typeof value === 'string' ? value.trim() : '';
+  if (!reason) {
+    const error = new Error('Debes registrar el motivo de anulación de la cita.');
+    error.status = 400;
+    throw error;
+  }
+  if (reason.length > 500) {
+    const error = new Error('El motivo de anulación no puede superar los 500 caracteres.');
+    error.status = 400;
+    throw error;
+  }
+  return reason;
+}
+
 async function ensureClientRelationColumns(connection = pool) {
   const [columns] = await connection.query("SHOW COLUMNS FROM agendamiento LIKE 'id_cliente'");
   if (columns.length === 0) {
@@ -52,6 +67,7 @@ async function validateMechanic(connection, mechanicId) {
   }
 }
 
+<<<<<<< HEAD
 async function validateMechanicAttendance(connection, mechanicId, date, time) {
   const [rows] = await connection.query(
     `SELECT TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
@@ -98,6 +114,8 @@ async function validateMechanicAvailability(connection, mechanicId, date, time, 
   }
 }
 
+=======
+>>>>>>> origin/main
 async function addAppointmentHistory(connection, appointmentId, vehicleId, date) {
   const [services] = await connection.query(
     `SELECT GROUP_CONCAT(s.nombre ORDER BY da.id_detalle_agendamiento SEPARATOR ', ') AS nombres
@@ -179,6 +197,25 @@ async function getAll() {
   return withServices(rows);
 }
 
+async function getByVehicleId(vehicleId) {
+  await ensureClientRelationColumns();
+  const [rows] = await pool.query(
+    `SELECT a.*, s.nombre AS servicio_nombre, c.nombre AS cliente_nombre,
+            c.apellido AS cliente_apellido, v.placa,
+            um.nombre AS mecanico_nombre, um.apellido AS mecanico_apellido
+       FROM ${TABLE} a
+       LEFT JOIN servicios s ON s.id_servicio = a.id_servicio
+       LEFT JOIN clientes c ON c.id_cliente = a.id_cliente
+       LEFT JOIN vehiculos v ON v.id_vehiculo = a.id_vehiculo
+       LEFT JOIN mecanicos m ON m.id_mecanico = a.id_mecanico
+       LEFT JOIN usuarios um ON um.id_usuario = m.id_usuario
+      WHERE a.id_vehiculo = ?
+      ORDER BY a.fecha_cita DESC, a.hora_cita DESC, a.${PK} DESC`,
+    [vehicleId]
+  );
+  return withServices(rows);
+}
+
 async function getById(id) {
   await ensureClientRelationColumns();
   const [rows] = await pool.query(
@@ -198,6 +235,9 @@ async function create(data) {
   await ensureClientRelationColumns();
   const serviceIds = getServiceIds(data);
   const mechanicId = getMechanicId(data);
+  const motivoAnulacion = data.estado === 'cancelada'
+    ? getCancellationReason(data.motivo_anulacion)
+    : null;
   if (serviceIds.length === 0) throw new Error('La cita debe incluir al menos un servicio.');
 
   const connection = await pool.getConnection();
@@ -207,13 +247,16 @@ async function create(data) {
     const [clients] = await connection.query('SELECT id_usuario FROM clientes WHERE id_cliente = ?', [data.id_cliente]);
     if (clients.length === 0) throw new Error('El cliente seleccionado no existe.');
     await validateMechanic(connection, mechanicId);
+<<<<<<< HEAD
     if (data.estado !== 'cancelada') {
       await validateMechanicAttendance(connection, mechanicId, data.fecha_cita, data.hora_cita);
       await validateMechanicAvailability(connection, mechanicId, data.fecha_cita, data.hora_cita);
     }
+=======
+>>>>>>> origin/main
     const [result] = await connection.query(
-      `INSERT INTO ${TABLE} (id_servicio, id_vehiculo, id_usuario, id_cliente, id_mecanico, fecha_cita, hora_cita, estado, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, data.observaciones || '', data.fecha_registro]
+      `INSERT INTO ${TABLE} (id_servicio, id_vehiculo, id_usuario, id_cliente, id_mecanico, fecha_cita, hora_cita, estado, motivo_anulacion, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, motivoAnulacion, data.observaciones || '', data.fecha_registro]
     );
     appointmentId = result.insertId;
     for (const idServicio of serviceIds) {
@@ -245,8 +288,12 @@ async function update(id, data) {
   try {
     await connection.beginTransaction();
     const [existingAppointments] = await connection.query(
-      `SELECT estado, id_mecanico, DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
+<<<<<<< HEAD
+      `SELECT estado, id_mecanico
+=======
+      `SELECT estado, motivo_anulacion, id_mecanico, DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
               TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
+>>>>>>> origin/main
          FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );
@@ -254,10 +301,14 @@ async function update(id, data) {
       await connection.rollback();
       return null;
     }
+    const existingAppointment = existingAppointments[0];
+    const motivoAnulacion = data.estado === 'cancelada' && existingAppointment.estado !== 'cancelada'
+      ? getCancellationReason(data.motivo_anulacion)
+      : existingAppointment.motivo_anulacion;
     const [clients] = await connection.query('SELECT id_usuario FROM clientes WHERE id_cliente = ?', [data.id_cliente]);
     if (clients.length === 0) throw new Error('El cliente seleccionado no existe.');
-    const assignedMechanicId = mechanicId ?? existingAppointments[0].id_mecanico;
     if (mechanicId !== null) await validateMechanic(connection, mechanicId);
+<<<<<<< HEAD
     const scheduleChanged = Number(assignedMechanicId) !== Number(existingAppointments[0].id_mecanico)
       || data.fecha_cita !== existingAppointments[0].fecha_cita
       || String(data.hora_cita || '').slice(0, 5) !== existingAppointments[0].hora_cita;
@@ -271,9 +322,11 @@ async function update(id, data) {
       await validateMechanicAttendance(connection, assignedMechanicId, data.fecha_cita, data.hora_cita);
       await validateMechanicAvailability(connection, assignedMechanicId, data.fecha_cita, data.hora_cita, id);
     }
+=======
+>>>>>>> origin/main
     await connection.query(
-      `UPDATE ${TABLE} SET id_servicio = ?, id_vehiculo = ?, id_usuario = ?, id_cliente = ?, id_mecanico = COALESCE(?, id_mecanico), fecha_cita = ?, hora_cita = ?, estado = ?, observaciones = ?, fecha_registro = ? WHERE ${PK} = ?`,
-      [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, data.observaciones || '', data.fecha_registro, id]
+      `UPDATE ${TABLE} SET id_servicio = ?, id_vehiculo = ?, id_usuario = ?, id_cliente = ?, id_mecanico = COALESCE(?, id_mecanico), fecha_cita = ?, hora_cita = ?, estado = ?, motivo_anulacion = ?, observaciones = ?, fecha_registro = ? WHERE ${PK} = ?`,
+      [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, motivoAnulacion, data.observaciones || '', data.fecha_registro, id]
     );
     await connection.query('DELETE FROM detalle_agendamiento WHERE id_agendamiento = ?', [id]);
     for (const idServicio of serviceIds) {
@@ -311,4 +364,4 @@ async function remove(id) {
   }
 }
 
-module.exports = { getAll, getById, create, update, remove };
+module.exports = { getAll, getByVehicleId, getById, create, update, remove };

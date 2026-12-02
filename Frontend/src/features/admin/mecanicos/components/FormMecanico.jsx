@@ -108,6 +108,14 @@ export function FormMecanico({ formData, setFormData }) {
           />
         </div>
         <div>
+          <label className="block text-sm font-medium mb-2">Turno</label>
+          <SearchableSelect value={formData.turno} onChange={field("turno")} className={inputCls}>
+            <option value="Mañana">Mañana</option>
+            <option value="Tarde">Tarde</option>
+            <option value="Completo">Completo</option>
+          </SearchableSelect>
+        </div>
+        <div>
           <label className="block text-sm font-medium mb-2">Departamento</label>
           <SearchableSelect value={formData.departamento ?? "Antioquia"} onChange={field("departamento")} className={inputCls}>
             {DEPARTAMENTOS_COLOMBIA.map((departamento) => (
