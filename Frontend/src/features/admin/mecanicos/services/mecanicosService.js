@@ -72,9 +72,28 @@ export async function updateMecanico(id, mecanico) {
   return updated;
 }
 
+export async function updateMecanicoEstado(id, estado) {
+  const updated = fromApi(await apiRequest(`/mecanicos/${id}/estado`, {
+    method: "PATCH",
+    body: { estado },
+  }));
+  mecanicosCache = mecanicosCache.map((item) => item.id === Number(id) ? updated : item);
+  return updated;
+}
+
 export async function deleteMecanico(id) {
-  await apiRequest(`/mecanicos/${id}`, { method: "DELETE" });
-  mecanicosCache = mecanicosCache.filter((item) => item.id !== Number(id));
+  const result = await apiRequest(`/mecanicos/${id}`, { method: "DELETE" });
+  if (result?.action === "deleted") {
+    mecanicosCache = mecanicosCache.filter((item) => item.id !== Number(id));
+    return result.action;
+  }
+  if (result?.action === "annulled") {
+    mecanicosCache = mecanicosCache.map((item) => (
+      item.id === Number(id) ? { ...item, estado: "anulado" } : item
+    ));
+    return result.action;
+  }
+  throw new Error("La API devolvió un resultado inválido al eliminar el mecánico.");
 }
 
 export function getMecanicoNombre(id) {

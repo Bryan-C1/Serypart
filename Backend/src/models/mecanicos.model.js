@@ -190,6 +190,25 @@ async function update(id, data) {
   return getById(id);
 }
 
+async function updateStatus(id, estado) {
+  const allowedStatuses = ['activo', 'inactivo', 'vacaciones', 'anulado'];
+  if (!allowedStatuses.includes(estado)) {
+    throw validationError('El estado del mecánico no es válido.');
+  }
+
+  const [mechanics] = await pool.query(
+    `SELECT id_usuario FROM ${TABLE} WHERE ${PK} = ?`,
+    [id]
+  );
+  if (mechanics.length === 0) return null;
+
+  await pool.query(
+    'UPDATE usuarios SET estado = ? WHERE id_usuario = ?',
+    [estado, mechanics[0].id_usuario]
+  );
+  return getById(id);
+}
+
 async function remove(id) {
   const connection = await pool.getConnection();
   try {
@@ -203,31 +222,29 @@ async function remove(id) {
       return false;
     }
     const userId = mechanics[0].id_usuario;
-    const [appointments] = await connection.query(
-      'SELECT id_agendamiento FROM agendamiento WHERE id_mecanico = ? LIMIT 1',
-      [id]
-    );
-    if (appointments.length > 0) {
-      const error = new Error('No se puede eliminar un mecánico que está asignado a una cita.');
-      error.status = 409;
-      throw error;
-    }
-    const [activity] = await connection.query(
-      `SELECT id_asistencia AS id FROM asistencias_mecanicos WHERE id_mecanico = ?
+    const [associations] = await connection.query(
+      `SELECT id FROM (
+         SELECT id_agendamiento AS id FROM agendamiento WHERE id_mecanico = ?
        UNION ALL
-       SELECT id_trabajo AS id FROM trabajos_mecanicos WHERE id_mecanico = ?
+         SELECT id_asistencia AS id FROM asistencias_mecanicos WHERE id_mecanico = ?
+       UNION ALL
+         SELECT id_trabajo AS id FROM trabajos_mecanicos WHERE id_mecanico = ?
+       ) AS mechanic_associations
        LIMIT 1`,
-      [id, id]
+      [id, id, id]
     );
-    if (activity.length > 0) {
-      const error = new Error('No se puede eliminar un mecánico que tiene asistencias o trabajos registrados.');
-      error.status = 409;
-      throw error;
+    if (associations.length > 0) {
+      await connection.query(
+        "UPDATE usuarios SET estado = 'anulado' WHERE id_usuario = ?",
+        [userId]
+      );
+      await connection.commit();
+      return { action: 'annulled' };
     }
     await connection.query(`DELETE FROM ${TABLE} WHERE ${PK} = ?`, [id]);
     await connection.query("UPDATE usuarios SET estado = 'inactivo' WHERE id_usuario = ?", [userId]);
     await connection.commit();
-    return true;
+    return { action: 'deleted' };
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -236,4 +253,4 @@ async function remove(id) {
   }
 }
 
-module.exports = { getAll, getById, create, update, remove };
+module.exports = { getAll, getById, create, update, updateStatus, remove };

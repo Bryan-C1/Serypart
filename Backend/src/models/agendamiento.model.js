@@ -67,7 +67,6 @@ async function validateMechanic(connection, mechanicId) {
   }
 }
 
-<<<<<<< HEAD
 async function validateMechanicAttendance(connection, mechanicId, date, time) {
   const [rows] = await connection.query(
     `SELECT TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
@@ -114,8 +113,6 @@ async function validateMechanicAvailability(connection, mechanicId, date, time, 
   }
 }
 
-=======
->>>>>>> origin/main
 async function addAppointmentHistory(connection, appointmentId, vehicleId, date) {
   const [services] = await connection.query(
     `SELECT GROUP_CONCAT(s.nombre ORDER BY da.id_detalle_agendamiento SEPARATOR ', ') AS nombres
@@ -247,13 +244,10 @@ async function create(data) {
     const [clients] = await connection.query('SELECT id_usuario FROM clientes WHERE id_cliente = ?', [data.id_cliente]);
     if (clients.length === 0) throw new Error('El cliente seleccionado no existe.');
     await validateMechanic(connection, mechanicId);
-<<<<<<< HEAD
     if (data.estado !== 'cancelada') {
       await validateMechanicAttendance(connection, mechanicId, data.fecha_cita, data.hora_cita);
       await validateMechanicAvailability(connection, mechanicId, data.fecha_cita, data.hora_cita);
     }
-=======
->>>>>>> origin/main
     const [result] = await connection.query(
       `INSERT INTO ${TABLE} (id_servicio, id_vehiculo, id_usuario, id_cliente, id_mecanico, fecha_cita, hora_cita, estado, motivo_anulacion, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, motivoAnulacion, data.observaciones || '', data.fecha_registro]
@@ -288,12 +282,8 @@ async function update(id, data) {
   try {
     await connection.beginTransaction();
     const [existingAppointments] = await connection.query(
-<<<<<<< HEAD
-      `SELECT estado, id_mecanico
-=======
       `SELECT estado, motivo_anulacion, id_mecanico, DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
               TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
->>>>>>> origin/main
          FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );
@@ -308,22 +298,20 @@ async function update(id, data) {
     const [clients] = await connection.query('SELECT id_usuario FROM clientes WHERE id_cliente = ?', [data.id_cliente]);
     if (clients.length === 0) throw new Error('El cliente seleccionado no existe.');
     if (mechanicId !== null) await validateMechanic(connection, mechanicId);
-<<<<<<< HEAD
-    const scheduleChanged = Number(assignedMechanicId) !== Number(existingAppointments[0].id_mecanico)
+    const assignedMechanicId = mechanicId ?? existingAppointment.id_mecanico;
+    const scheduleChanged = Number(assignedMechanicId) !== Number(existingAppointment.id_mecanico)
       || data.fecha_cita !== existingAppointments[0].fecha_cita
-      || String(data.hora_cita || '').slice(0, 5) !== existingAppointments[0].hora_cita;
+      || String(data.hora_cita || '').slice(0, 5) !== existingAppointment.hora_cita;
     const wasInactive = ['completada', 'cancelada'].includes(
-      String(existingAppointments[0].estado || '').toLowerCase()
+      String(existingAppointment.estado || '').toLowerCase()
     );
     const willBeActive = !['completada', 'cancelada'].includes(
       String(data.estado || '').toLowerCase()
     );
-    if (willBeActive && (scheduleChanged || wasInactive)) {
+    if (willBeActive && assignedMechanicId != null && (scheduleChanged || wasInactive)) {
       await validateMechanicAttendance(connection, assignedMechanicId, data.fecha_cita, data.hora_cita);
       await validateMechanicAvailability(connection, assignedMechanicId, data.fecha_cita, data.hora_cita, id);
     }
-=======
->>>>>>> origin/main
     await connection.query(
       `UPDATE ${TABLE} SET id_servicio = ?, id_vehiculo = ?, id_usuario = ?, id_cliente = ?, id_mecanico = COALESCE(?, id_mecanico), fecha_cita = ?, hora_cita = ?, estado = ?, motivo_anulacion = ?, observaciones = ?, fecha_registro = ? WHERE ${PK} = ?`,
       [serviceIds[0], data.id_vehiculo, clients[0].id_usuario, data.id_cliente, mechanicId, data.fecha_cita, data.hora_cita, data.estado, motivoAnulacion, data.observaciones || '', data.fecha_registro, id]

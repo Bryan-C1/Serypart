@@ -1,5 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { createMecanico, getMecanicos, updateMecanico } from "../services/mecanicosService";
+import {
+  createMecanico,
+  deleteMecanico,
+  getMecanicos,
+  updateMecanico,
+  updateMecanicoEstado,
+} from "../services/mecanicosService";
 import { emptyForm, estadoConfig } from "../services/mecanicosData";
 import { getEmailValidation } from "../utils/emailValidation";
 
@@ -22,14 +28,16 @@ export function useMecanicos() {
   const [showModal, setShowModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [showAnularModal, setShowAnularModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
 
   const [selectedMecanico, setSelectedMecanico] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [successMessage, setSuccessMessage] = useState("");
 
   const loadMecanicos = async () => {
     setLoading(true);
     setError("");
+    setSuccessMessage("");
     try {
       setMecanicos(await getMecanicos());
     } catch (requestError) {
@@ -48,6 +56,7 @@ export function useMecanicos() {
     savingRef.current = true;
     setSaving(true);
     setFormError("");
+    setSuccessMessage("");
     if (showPageError) setError("");
     try {
       return await operation();
@@ -194,14 +203,34 @@ export function useMecanicos() {
     setShowEditModal(false);
   };
 
-  const handleAnular = (m) => { setFormError(""); setSelectedMecanico(m); setShowAnularModal(true); };
+  const handleEliminar = (m) => {
+    setFormError("");
+    setError("");
+    setSuccessMessage("");
+    setSelectedMecanico(m);
+    setShowDeleteModal(true);
+  };
 
-  const handleConfirmarAnular = async () => {
+  const handleConfirmarEliminar = async () => {
     if (!selectedMecanico) return;
-    const updated = await runMutation(() => updateMecanico(selectedMecanico.id, { ...selectedMecanico, estado: "anulado" }));
-    if (!updated) return;
-    setMecanicos((current) => current.map((m) => m.id === updated.id ? updated : m));
-    setShowAnularModal(false);
+    const action = await runMutation(() => deleteMecanico(selectedMecanico.id));
+    if (!action) return;
+
+    if (action === "annulled") {
+      setMecanicos((current) => current.map((mecanico) => (
+        mecanico.id === selectedMecanico.id ? { ...mecanico, estado: "anulado" } : mecanico
+      )));
+      setSuccessMessage("El mecánico tiene registros asociados; se anuló en lugar de eliminarlo.");
+    } else {
+      setMecanicos((current) => current.filter((mecanico) => mecanico.id !== selectedMecanico.id));
+      if (paginatedMecanicos.length === 1 && currentPage > 1) {
+        setCurrentPage((page) => page - 1);
+      }
+      setSuccessMessage("El mecánico se eliminó correctamente.");
+    }
+
+    setShowDeleteModal(false);
+    setSelectedMecanico(null);
   };
 
   const handleToggleEstado = async (m, estado) => {
@@ -210,37 +239,38 @@ export function useMecanicos() {
       await handleReactivar(m);
       return;
     }
-    const updated = await runMutation(() => updateMecanico(m.id, {
-      ...m,
-      estado: estado || (m.estado === "activo" ? "inactivo" : "activo"),
-    }), true);
+    const updated = await runMutation(
+      () => updateMecanicoEstado(m.id, estado || (m.estado === "activo" ? "inactivo" : "activo")),
+      true,
+    );
     if (updated) setMecanicos((current) => current.map((mec) => mec.id === updated.id ? updated : mec));
   };
   const handleReactivar = async (m) => {
     if (!m) return;
-    const updated = await runMutation(() => updateMecanico(m.id, { ...m, estado: "activo" }));
+    const updated = await runMutation(() => updateMecanicoEstado(m.id, "activo"), true);
     if (!updated) return;
     setMecanicos((current) => current.map((mecanico) => mecanico.id === updated.id ? updated : mecanico));
     if (filterEstado === "anulados") setFilterEstado("todos");
     setCurrentPage(1);
+    setSuccessMessage("El mecánico volvió a estar activo.");
   };
   const closeAll = () => {
     setFormError("");
     setShowModal(false); setShowDetailModal(false);
-    setShowEditModal(false); setShowAnularModal(false);
+    setShowEditModal(false); setShowDeleteModal(false);
     setSelectedMecanico(null);
   };
 
   return {
     searchTerm, filterEstado, filterEspecialidad, showFilters, setShowFilters, sortBy,
-    loading, saving, error, formError, loadMecanicos,
+    loading, saving, error, formError, successMessage, loadMecanicos,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     mecanicos, sortedMecanicos, paginatedMecanicos, stats,
-    showModal, showDetailModal, showEditModal, showAnularModal,
+    showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedMecanico, formData, setFormData,
     handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
-    handleGuardarEdicion, handleAnular, handleConfirmarAnular,
+    handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
     handleToggleEstado, handleReactivar, handleExportar, closeAll,
   };
 }

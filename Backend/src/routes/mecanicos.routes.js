@@ -9,6 +9,7 @@ router.get('/disponibles', requireAuth, activityController.getMechanicsWithAtten
 router.get('/', requireAuth, controller.getAll);
 router.get('/:id', requireAuth, controller.getById);
 router.post('/', requireAuth, controller.create);
+router.patch('/:id/estado', requireAuth, controller.updateStatus);
 router.put('/:id', requireAuth, controller.update);
 router.delete('/:id', requireAuth, controller.remove);
 router.get('/:id/actividad-mensual', requireAuth, activityController.getMonthlyActivity);
