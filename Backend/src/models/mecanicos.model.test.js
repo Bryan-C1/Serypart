@@ -111,3 +111,89 @@ test('updates a mechanic status without requiring a profile update', async (t) =
   assert.equal(queries.length, 3);
   await assert.rejects(() => model.updateStatus(7, 'estado-invalido'), /estado del mecánico no es válido/);
 });
+
+test('persists mechanic department, city, and Antioquia region', async (t) => {
+  const previousDatabaseModule = require.cache[databasePath];
+  const previousModelModule = require.cache[modelPath];
+  t.after(() => {
+    if (previousDatabaseModule) require.cache[databasePath] = previousDatabaseModule;
+    else delete require.cache[databasePath];
+    if (previousModelModule) require.cache[modelPath] = previousModelModule;
+    else delete require.cache[modelPath];
+  });
+
+  let insertedMechanicValues;
+  let updatedMechanicValues;
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, values) {
+      if (sql.includes('SELECT id_rol')) return [[{ id_rol: 3 }]];
+      if (sql.includes('INSERT INTO usuarios')) return [{ insertId: 42 }];
+      if (sql.includes('SELECT COALESCE(MAX')) return [[{ next_id: 8 }]];
+      if (sql.includes('INSERT INTO mecanicos')) {
+        insertedMechanicValues = values;
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.includes('SELECT id_usuario FROM mecanicos')) return [[{ id_usuario: 42 }]];
+      if (sql.includes('UPDATE usuarios SET')) return [{ affectedRows: 1 }];
+      if (sql.includes('UPDATE mecanicos SET')) {
+        updatedMechanicValues = values;
+        return [{ affectedRows: 1 }];
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const pool = {
+    async getConnection() { return connection; },
+    async query(sql) {
+      if (sql.includes('JOIN usuarios')) {
+        return [[{
+          id_mecanico: 8,
+          id_usuario: 42,
+          departamento: 'Caldas',
+          ciudad: 'Manizales',
+          region_antioquia: null,
+        }]];
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const model = loadModelWithPool(pool);
+  const profile = {
+    nombre: 'Ana',
+    apellido: 'Gómez',
+    tipo_documento: 'CC',
+    numero_documento: '123456',
+    email: 'ana@gmail.com',
+    telefono: '3001234567',
+    direccion: 'Calle 123',
+    departamento: 'Antioquia',
+    ciudad: 'Medellín',
+    region_antioquia: 'Valle de Aburrá',
+  };
+
+  await model.create(profile);
+  assert.deepEqual(insertedMechanicValues.slice(4), [
+    'Antioquia',
+    'Medellín',
+    'Valle de Aburrá',
+  ]);
+
+  await model.update(8, {
+    ...profile,
+    departamento: 'Caldas',
+    ciudad: 'Manizales',
+    region_antioquia: null,
+  });
+  assert.deepEqual(updatedMechanicValues, [
+    'General',
+    'Completo',
+    'Caldas',
+    'Manizales',
+    null,
+    8,
+  ]);
+});

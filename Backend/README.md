@@ -48,6 +48,8 @@ de mecánicos existentes.
 Aplica `migrations/013_clientes_auto_increment.sql` para que la clave primaria
 de `clientes` se genere automáticamente al registrar clientes independientes;
 la migración conserva y actualiza las referencias del ID legado `0`.
+Aplica `migrations/014_mecanicos_ubicacion.sql` para guardar el departamento,
+la ciudad y la región de Antioquia de cada mecánico.
 El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
 El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
 con servicios asociada a un mecánico y a un día con asistencia, suma sus subtotales

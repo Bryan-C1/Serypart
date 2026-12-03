@@ -4,6 +4,7 @@ const { getEmailValidation } = require('./mecanicos-email-validation');
 const TABLE = 'mecanicos';
 const PK = 'id_mecanico';
 const MECHANIC_FIELDS = `m.${PK}, m.id_usuario, m.especialidad, m.turno,
+                         m.departamento, m.ciudad, m.region_antioquia,
                          u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
                          u.direccion, u.email, u.telefono, u.estado`;
 
@@ -132,9 +133,16 @@ async function create(data) {
       `SELECT COALESCE(MAX(${PK}), 0) + 1 AS next_id FROM ${TABLE}`
     );
     const mechanicId = mechanicIds[0].next_id;
+    const departamento = String(data.departamento || 'Antioquia').trim();
     await connection.query(
-      `INSERT INTO ${TABLE} (${PK}, id_usuario, especialidad, turno) VALUES (?, ?, ?, ?)`,
-      [mechanicId, userId, data.especialidad || 'General', data.turno || 'Completo']
+      `INSERT INTO ${TABLE}
+        (${PK}, id_usuario, especialidad, turno, departamento, ciudad, region_antioquia)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        mechanicId, userId, data.especialidad || 'General', data.turno || 'Completo',
+        departamento, String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
+        departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
+      ]
     );
     await connection.commit();
     return getById(mechanicId);
@@ -174,8 +182,15 @@ async function update(id, data) {
       `UPDATE usuarios SET ${userFields.join(', ')} WHERE id_usuario = ?`,
       [...userValues, userId]
     );
-    const mechanicFields = ['especialidad = ?', 'turno = ?'];
-    const mechanicValues = [data.especialidad || 'General', data.turno || 'Completo'];
+    const departamento = String(data.departamento || 'Antioquia').trim();
+    const mechanicFields = [
+      'especialidad = ?', 'turno = ?', 'departamento = ?', 'ciudad = ?', 'region_antioquia = ?',
+    ];
+    const mechanicValues = [
+      data.especialidad || 'General', data.turno || 'Completo', departamento,
+      String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
+      departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
+    ];
     await connection.query(
       `UPDATE ${TABLE} SET ${mechanicFields.join(', ')} WHERE ${PK} = ?`,
       [...mechanicValues, id]

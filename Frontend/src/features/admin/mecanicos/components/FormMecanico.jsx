@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from "react";
 import { onlyDigits, onlyLetters } from "../../../../shared/utils/inputValidation";
 import {
   CIUDADES_ANTIOQUIA,
@@ -8,7 +9,117 @@ import {
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 import { getEmailValidation } from "../utils/emailValidation";
 
+const sortByName = (items) => [...items].sort((a, b) => (
+  a.name.localeCompare(b.name, "es", { sensitivity: "base" })
+));
+
 export function FormMecanico({ formData, setFormData }) {
+  const [departamentos, setDepartamentos] = useState([]);
+  const [ciudades, setCiudades] = useState([]);
+  const [cargandoDepartamentos, setCargandoDepartamentos] = useState(true);
+  const [cargandoCiudades, setCargandoCiudades] = useState(false);
+  const [errorUbicacion, setErrorUbicacion] = useState("");
+  const cambioDepartamento = useRef(false);
+
+  useEffect(() => {
+    let vigente = true;
+
+    const cargarDepartamentos = async () => {
+      try {
+        const response = await fetch("https://api-colombia.com/api/v1/Department");
+        if (!response.ok) throw new Error("No se pudieron cargar los departamentos.");
+        const data = await response.json();
+        if (!Array.isArray(data) || data.some((item) => !item.name || item.id == null)) {
+          throw new Error("La API devolvió departamentos inválidos.");
+        }
+        if (vigente) setDepartamentos(sortByName(data));
+      } catch {
+        if (vigente) {
+          setErrorUbicacion("No se pudieron cargar los datos");
+          setDepartamentos(sortByName(DEPARTAMENTOS_COLOMBIA.map((name) => ({ id: null, name }))));
+          setCiudades(formData.departamento === "Antioquia"
+            ? sortByName(CIUDADES_ANTIOQUIA.map((name) => ({ name })))
+            : []);
+        }
+      } finally {
+        if (vigente) setCargandoDepartamentos(false);
+      }
+    };
+
+    cargarDepartamentos();
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  const departamentoSeleccionado = departamentos.find(
+    (departamento) => departamento.name === (formData.departamento ?? "Antioquia"),
+  );
+
+  useEffect(() => {
+    if (!departamentoSeleccionado?.id) return undefined;
+
+    let vigente = true;
+    setCiudades([]);
+    setCargandoCiudades(true);
+
+    const cargarCiudades = async () => {
+      try {
+        const response = await fetch(
+          `https://api-colombia.com/api/v1/Department/${departamentoSeleccionado.id}/cities`,
+        );
+        if (!response.ok) throw new Error("No se pudieron cargar las ciudades.");
+        const data = await response.json();
+        if (!Array.isArray(data) || data.some((item) => !item.name)) {
+          throw new Error("La API devolvió ciudades inválidas.");
+        }
+        const ciudadesOrdenadas = sortByName(data);
+        if (vigente) {
+          setCiudades(ciudadesOrdenadas);
+          setErrorUbicacion("");
+          if (cambioDepartamento.current) {
+            if (
+              departamentoSeleccionado.name === "Antioquia"
+              && ciudadesOrdenadas.some((ciudad) => ciudad.name === "Medellín")
+            ) {
+              setFormData((prev) => (
+                prev.departamento === "Antioquia" && !prev.ciudad
+                  ? { ...prev, ciudad: "Medellín" }
+                  : prev
+              ));
+            }
+            cambioDepartamento.current = false;
+          }
+        }
+      } catch {
+        if (vigente) {
+          setErrorUbicacion("No se pudieron cargar los datos");
+          const ciudadesFallback = departamentoSeleccionado.name === "Antioquia"
+            ? sortByName(CIUDADES_ANTIOQUIA.map((name) => ({ name })))
+            : [];
+          setCiudades(ciudadesFallback);
+          if (cambioDepartamento.current) {
+            if (departamentoSeleccionado.name === "Antioquia") {
+              setFormData((prev) => (
+                prev.departamento === "Antioquia" && !prev.ciudad
+                  ? { ...prev, ciudad: "Medellín" }
+                  : prev
+              ));
+            }
+            cambioDepartamento.current = false;
+          }
+        }
+      } finally {
+        if (vigente) setCargandoCiudades(false);
+      }
+    };
+
+    cargarCiudades();
+    return () => {
+      vigente = false;
+    };
+  }, [departamentoSeleccionado?.id, departamentoSeleccionado?.name, setFormData]);
+
   const field = (key) => (e) =>
     setFormData((prev) => ({
       ...prev,
@@ -34,6 +145,11 @@ export function FormMecanico({ formData, setFormData }) {
 
   const inputCls = "w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring";
   const esAntioquia = (formData.departamento ?? "Antioquia") === "Antioquia";
+  const ciudadActual = formData.ciudad ?? "";
+  const ciudadesDisponibles = ciudades.some((ciudad) => ciudad.name === ciudadActual) || !ciudadActual
+    ? ciudades
+    : [{ name: ciudadActual }, ...ciudades];
+  const departamentoActual = formData.departamento ?? "Antioquia";
   const tipoDocumento = formData.tipoDocumento || "CC";
   const documentoConfig =
     tipoDocumento === "CC"
@@ -46,6 +162,7 @@ export function FormMecanico({ formData, setFormData }) {
 
   return (
     <div className="space-y-4">
+      {errorUbicacion && <p role="alert" className="text-sm text-destructive">{errorUbicacion}</p>}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-medium mb-2">Tipo de Documento</label>
@@ -117,24 +234,51 @@ export function FormMecanico({ formData, setFormData }) {
         </div>
         <div>
           <label className="block text-sm font-medium mb-2">Departamento</label>
-          <SearchableSelect value={formData.departamento ?? "Antioquia"} onChange={field("departamento")} className={inputCls}>
-            {DEPARTAMENTOS_COLOMBIA.map((departamento) => (
-              <option key={departamento} value={departamento}>{departamento}</option>
+          <SearchableSelect
+            value={departamentoActual}
+            onChange={(event) => {
+              const departamento = event.target.value;
+              cambioDepartamento.current = Boolean(departamentos.find((item) => item.name === departamento)?.id);
+              setFormData((prev) => ({
+                ...prev,
+                departamento,
+                ciudad: cambioDepartamento.current
+                  ? ""
+                  : departamento === "Antioquia" ? "Medellín" : "",
+                regionAntioquia: departamento === "Antioquia"
+                  ? prev.regionAntioquia || "Valle de Aburrá"
+                  : "",
+              }));
+            }}
+            disabled={cargandoDepartamentos}
+            placeholder={cargandoDepartamentos ? "Cargando..." : "Seleccionar..."}
+            className={inputCls}
+          >
+            {!departamentos.some((item) => item.name === departamentoActual)
+              && <option value={departamentoActual}>{departamentoActual}</option>}
+            {departamentos.map((departamento) => (
+              <option key={departamento.name} value={departamento.name}>{departamento.name}</option>
             ))}
           </SearchableSelect>
         </div>
         <div>
           <label className="block text-sm font-medium mb-2">Ciudad</label>
-          <SearchableSelect value={formData.ciudad ?? "Medellín"} onChange={field("ciudad")} className={inputCls}>
-            {CIUDADES_ANTIOQUIA.map((ciudad) => (
-              <option key={ciudad} value={ciudad}>{ciudad}</option>
+          <SearchableSelect
+            value={cargandoCiudades ? "" : ciudadActual}
+            onChange={field("ciudad")}
+            disabled={cargandoCiudades || ciudadesDisponibles.length === 0}
+            placeholder={cargandoCiudades ? "Cargando..." : "Seleccionar..."}
+            className={inputCls}
+          >
+            {ciudadesDisponibles.map((ciudad) => (
+              <option key={ciudad.name} value={ciudad.name}>{ciudad.name}</option>
             ))}
           </SearchableSelect>
         </div>
         {esAntioquia && (
           <div>
             <label className="block text-sm font-medium mb-2">Región de Antioquia</label>
-            <SearchableSelect value={formData.regionAntioquia ?? "Valle de Aburrá"} onChange={field("regionAntioquia")} className={inputCls}>
+            <SearchableSelect value={formData.regionAntioquia || "Valle de Aburrá"} onChange={field("regionAntioquia")} className={inputCls}>
               {REGIONES_ANTIOQUIA.map((region) => (
                 <option key={region} value={region}>{region}</option>
               ))}
