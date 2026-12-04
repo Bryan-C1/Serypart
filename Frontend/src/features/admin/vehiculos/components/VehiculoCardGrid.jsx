@@ -1,8 +1,9 @@
-import { Car, Eye, Edit, Ban } from "lucide-react";
+import { Car, Eye, Edit } from "lucide-react";
 import { estadoClass } from "../services/vehiculosData";
+import { getVehicleColorName } from "../services/vehicleColors";
 import { annulledStatusOption, EntityStatusSelect } from "../../components/EntityStatusSelect";
 
-export function VehiculoCardGrid({ vehiculos, onToggleEstado, onVer, onEditar, onEliminar }) {
+export function VehiculoCardGrid({ vehiculos, onToggleEstado, onVer, onEditar }) {
   const vehicleStatusOptions = [
     { value: "activo", label: "Activo", className: estadoClass.activo },
     { value: "en_servicio", label: "En Servicio", className: estadoClass.en_servicio },
@@ -24,7 +25,7 @@ export function VehiculoCardGrid({ vehiculos, onToggleEstado, onVer, onEditar, o
               </div>
               <div>
                 <p className="font-semibold text-lg">{v.placa}</p>
-                <p className="text-sm text-muted-foreground">{v.nombre_cliente || "—"}</p>
+                <p className="text-sm text-muted-foreground capitalize">{v.nombre_cliente || "—"}</p>
               </div>
             </div>
             <div className="flex items-center gap-2" onClick={(event) => event.stopPropagation()}>
@@ -44,12 +45,12 @@ export function VehiculoCardGrid({ vehiculos, onToggleEstado, onVer, onEditar, o
               { label: "Marca", value: v.marca || "—" },
               { label: "Modelo", value: v.modelo || "—" },
               { label: "Año", value: v.año },
-              { label: "Color", value: v.color },
+              { label: "Color", value: getVehicleColorName(v.color) },
               { label: "Tipo de Vehículo", value: v.tipo_vehiculo || "—" },
             ].map(({ label, value }) => (
               <div key={label} className="flex justify-between text-sm">
                 <span className="text-muted-foreground">{label}:</span>
-                <span className="font-medium">{value}</span>
+                <span className="font-medium capitalize">{value}</span>
               </div>
             ))}
           </div>
@@ -69,13 +70,6 @@ export function VehiculoCardGrid({ vehiculos, onToggleEstado, onVer, onEditar, o
               <Edit className="w-4 h-4" />
               Editar
             </button>
-            {v.estado !== "anulado" && <button
-              onClick={() => onEliminar(v.id)}
-              className="px-3 py-2 bg-background hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-              title="Anular"
-            >
-              <Ban className="w-4 h-4" />
-            </button>}
           </div>
         </div>
       ))}

@@ -11,6 +11,7 @@ export function getClientesGuardados() {
 }
 
 export const emptyForm = {
-  tipoDocumento: "CC", numeroDocumento: "", nombre: "", apellido: "", telefono: "", direccion: "", estado: "activo",
+  tipoDocumento: "CC", numeroDocumento: "", nombre: "", apellido: "", telefono: "", direccion: "",
+  municipio: "", departamento: "", estado: "activo",
   email: "", fechaRegistro: "", cedula: "", vehiculos: 0, ultimaVisita: "",
 };

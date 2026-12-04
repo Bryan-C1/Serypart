@@ -20,6 +20,11 @@ async function ensureAppointmentRelationColumn(connection = pool) {
     await connection.query('ALTER TABLE venta ADD COLUMN id_agendamiento INT NULL');
   }
 
+  const [mechanicColumns] = await connection.query("SHOW COLUMNS FROM agendamiento LIKE 'id_mecanico'");
+  if (mechanicColumns.length === 0) {
+    await connection.query('ALTER TABLE agendamiento ADD COLUMN id_mecanico INT NULL');
+  }
+
   const [existingIndex] = await connection.query(
     "SHOW INDEX FROM venta WHERE Key_name = 'idx_venta_id_agendamiento'"
   );

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from "lucide-react";
+import { AlertCircle, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useClientes } from "../hooks/useClientes";
@@ -76,6 +76,7 @@ export default function ClientesPage() {
         <SearchFilterBar
           searchTerm={searchTerm}
           onSearchChange={handleSearchChange}
+          filterEstado={filterEstado}
           sortDirection={sortDirection}
           onSortToggle={handleSortToggle}
           showFilters={showFilters}
@@ -121,10 +122,12 @@ export default function ClientesPage() {
             <div className="grid grid-cols-2 gap-4">
               <DetailField label="Tipo de documento" value={selectedCliente.tipoDocumento} />
               <DetailField label="Número de documento" value={selectedCliente.numeroDocumento} />
-              <DetailField label="Nombre" value={selectedCliente.nombre} />
-              <DetailField label="Apellido" value={selectedCliente.apellido} />
+              <DetailField label="Nombre" value={selectedCliente.nombre} className="capitalize" />
+              <DetailField label="Apellido" value={selectedCliente.apellido} className="capitalize" />
               <DetailField label="Teléfono" value={selectedCliente.telefono} />
-              <DetailField label="Dirección" value={selectedCliente.direccion} />
+              <DetailField label="Dirección" value={selectedCliente.direccion} className="capitalize" />
+              <DetailField label="Municipio" value={selectedCliente.municipio} className="capitalize" />
+              <DetailField label="Departamento" value={selectedCliente.departamento} className="capitalize" />
               <DetailField label="Estado" value={selectedCliente.estado === "anulado" ? "Anulado" : selectedCliente.estado === "activo" ? "Activo" : "Inactivo"} />
             </div>
           </div>
@@ -162,29 +165,50 @@ export default function ClientesPage() {
       {showDeleteModal && selectedCliente && (
         <ModalWrapper title="Eliminar Cliente" onClose={closeAll}>
           {error && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
-          <div className="space-y-4">
-            <div className="flex items-center gap-4 p-4 bg-destructive/10 border border-destructive/30 rounded-lg">
-              <Trash2 className="w-8 h-8 text-destructive shrink-0" />
-              <div>
-                <p className="font-medium">¿Estás seguro de eliminar este cliente?</p>
-                <p className="text-sm text-muted-foreground mt-1">El cliente <strong>{selectedCliente.nombre}</strong> se eliminará permanentemente.</p>
+          {selectedCliente.vehiculos > 0 ? (
+            <>
+              <div role="alert" className="flex items-start gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-4">
+                <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+                <div>
+                  <p className="font-medium">No se puede eliminar este cliente</p>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Tiene {selectedCliente.vehiculos} vehículo{selectedCliente.vehiculos !== 1 ? "s" : ""} asociado{selectedCliente.vehiculos !== 1 ? "s" : ""}. Desactiva al cliente o desvincula sus vehículos antes de eliminarlo.
+                  </p>
+                </div>
               </div>
-            </div>
-          </div>
-          <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-border">
-            <button onClick={closeAll} className="px-6 py-2 border border-border rounded-lg hover:bg-accent transition-colors">
-              Cancelar
-            </button>
-            <button onClick={handleConfirmarEliminar} className="px-6 py-2 bg-destructive text-white rounded-lg hover:opacity-90 transition-opacity">
-              Sí, eliminar
-            </button>
-          </div>
+              <div className="mt-6 flex justify-end gap-3 border-t border-border pt-4">
+                <button onClick={closeAll} className="rounded-lg border border-border px-6 py-2 transition-colors hover:bg-accent">
+                  Cerrar
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-4">
+                <div className="flex items-center gap-4 rounded-lg border border-destructive/30 bg-destructive/10 p-4">
+                  <Trash2 className="h-8 w-8 shrink-0 text-destructive" />
+                  <div>
+                    <p className="font-medium">¿Estás seguro de eliminar este cliente?</p>
+                    <p className="mt-1 text-sm text-muted-foreground">El cliente <strong className="capitalize">{selectedCliente.nombre}</strong> se eliminará permanentemente.</p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-6 flex justify-end gap-3 border-t border-border pt-4">
+                <button onClick={closeAll} className="rounded-lg border border-border px-6 py-2 transition-colors hover:bg-accent">
+                  Cancelar
+                </button>
+                <button onClick={handleConfirmarEliminar} className="rounded-lg bg-destructive px-6 py-2 text-white transition-opacity hover:opacity-90">
+                  Sí, eliminar
+                </button>
+              </div>
+            </>
+          )}
         </ModalWrapper>
       )}
 
       {vehiculosCliente && (
         <ModalWrapper
-          title={`Vehículos de ${vehiculosCliente.nombre}`}
+          title={<>Vehículos de <span className="capitalize">{vehiculosCliente.nombre}</span></>}
           onClose={() => setVehiculosCliente(null)}
         >
           {vehiculosError && (
@@ -219,11 +243,11 @@ export default function ClientesPage() {
                       <tr key={vehiculo.id}>
                         <td className="py-3 font-medium">{vehiculo.placa}</td>
                         <td className="py-3">
-                          {vehiculo.marca || "—"} / {vehiculo.modelo || "—"}
+                          <span className="capitalize">{vehiculo.marca || "—"} / {vehiculo.modelo || "—"}</span>
                         </td>
                         <td className="py-3">{vehiculo.año}</td>
-                        <td className="py-3">{vehiculo.color}</td>
-                        <td className="py-3">{vehiculo.tipo_vehiculo || "—"}</td>
+                        <td className="py-3 capitalize">{vehiculo.color}</td>
+                        <td className="py-3 capitalize">{vehiculo.tipo_vehiculo || "—"}</td>
                         <td className="py-3">
                           <span className={`rounded-full px-2 py-1 text-xs ${vehiculo.estado === "activo" ? "bg-success/10 text-success" : vehiculo.estado === "en_servicio" ? "bg-warning/10 text-warning" : "bg-muted text-muted-foreground"}`}>
                             {vehiculo.estado === "anulado" ? "Anulado" : vehiculo.estado === "en_servicio" ? "En Servicio" : vehiculo.estado === "inactivo" ? "Inactivo" : "Activo"}

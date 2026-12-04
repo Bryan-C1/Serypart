@@ -1,6 +1,6 @@
 import { Search, ArrowUp, ArrowDown, Filter, Download } from "lucide-react";
 
-export function SearchFilterBar({ searchTerm, onSearchChange, sortDirection, onSortToggle, showFilters, onToggleFilters, onExport, filterContent }) {
+export function SearchFilterBar({ searchTerm, onSearchChange, filterEstado, sortDirection, onSortToggle, showFilters, onToggleFilters, onExport, filterContent }) {
   return (
     <div className="flex flex-col md:flex-row gap-4 mb-4">
       <div className="flex-1 relative">
@@ -29,7 +29,7 @@ export function SearchFilterBar({ searchTerm, onSearchChange, sortDirection, onS
           className={`flex items-center gap-2 px-4 py-2 border rounded-lg transition-colors ${showFilters ? "bg-primary text-primary-foreground border-primary" : "border-border hover:bg-accent"}`}
         >
           <Filter className="w-5 h-5" />
-          Filtros
+          Filtros {filterEstado !== "todos" && <span className={`h-2 w-2 rounded-full ${showFilters ? "bg-primary-foreground" : "bg-primary"}`} />}
         </button>
         {showFilters && filterContent && <div className="absolute right-0 top-full z-50 mt-2">{filterContent}</div>}
       </div>

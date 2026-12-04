@@ -60,6 +60,12 @@ export async function apiRequest(path, { method = "GET", body, authenticated = t
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
+      if (typeof window !== "undefined" && window.location.pathname !== "/login") {
+        window.location.assign("/login");
+      }
+    }
     throw new Error(data.message || `Error del servidor (${response.status}).`);
   }
 

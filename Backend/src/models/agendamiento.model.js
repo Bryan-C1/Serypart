@@ -28,6 +28,11 @@ async function ensureClientRelationColumns(connection = pool) {
   if (columns.length === 0) {
     await connection.query('ALTER TABLE agendamiento ADD COLUMN id_cliente INT NULL');
   }
+
+  const [mechanicColumns] = await connection.query("SHOW COLUMNS FROM agendamiento LIKE 'id_mecanico'");
+  if (mechanicColumns.length === 0) {
+    await connection.query('ALTER TABLE agendamiento ADD COLUMN id_mecanico INT NULL');
+  }
 }
 
 function getServiceIds(data) {
@@ -473,7 +478,12 @@ async function update(id, data) {
   try {
     await connection.beginTransaction();
     const [existingAppointments] = await connection.query(
-      `SELECT estado, id_mecanico, motivo_anulacion
+<<<<<<< HEAD
+      `SELECT estado, id_mecanico
+=======
+      `SELECT estado, motivo_anulacion, id_mecanico, DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
+              TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
+>>>>>>> origin/main
          FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );

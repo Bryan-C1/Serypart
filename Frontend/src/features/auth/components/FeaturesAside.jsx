@@ -10,7 +10,7 @@ const FEATURES = [
 
 export function FeaturesAside() {
   return (
-    <div className="hidden lg:flex flex-1 relative overflow-hidden items-center justify-center p-12">
+    <div className="hidden min-h-screen lg:flex flex-1 relative overflow-hidden items-center justify-center p-12">
       <ImageWithFallback
         src="https://images.unsplash.com/photo-1625047509248-ec889cbff17f?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&w=1400&q=85"
         alt="Mecánico trabajando en un taller"

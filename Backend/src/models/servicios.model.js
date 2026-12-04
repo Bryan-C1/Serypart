@@ -15,7 +15,41 @@ function createValidationError(message) {
   return error;
 }
 
+async function ensureHierarchyColumns(connection = pool) {
+  const [parentColumns] = await connection.query(
+    "SHOW COLUMNS FROM servicios LIKE 'id_servicio_padre'"
+  );
+  if (parentColumns.length === 0) {
+    await connection.query(
+      'ALTER TABLE servicios ADD COLUMN id_servicio_padre INT NULL AFTER id_servicio'
+    );
+  }
+
+  const [codeColumns] = await connection.query(
+    "SHOW COLUMNS FROM servicios LIKE 'codigo'"
+  );
+  if (codeColumns.length === 0) {
+    await connection.query(
+      'ALTER TABLE servicios ADD COLUMN codigo VARCHAR(32) NULL AFTER id_servicio_padre'
+    );
+  }
+
+  await connection.query(
+    'UPDATE servicios SET codigo = CAST(id_servicio AS CHAR) WHERE codigo IS NULL'
+  );
+
+  const [nullable] = await connection.query(
+    "SHOW COLUMNS FROM servicios LIKE 'codigo'"
+  );
+  if (nullable[0]?.Null === 'YES') {
+    await connection.query(
+      'ALTER TABLE servicios MODIFY COLUMN codigo VARCHAR(32) NOT NULL'
+    );
+  }
+}
+
 async function getAll() {
+  await ensureHierarchyColumns();
   const [rows] = await pool.query(
     `SELECT s.*, p.codigo AS codigo_padre
        FROM ${TABLE} s
@@ -26,6 +60,7 @@ async function getAll() {
 }
 
 async function getById(id) {
+  await ensureHierarchyColumns();
   const [rows] = await pool.query(
     `SELECT s.*, p.codigo AS codigo_padre
        FROM ${TABLE} s
@@ -37,6 +72,7 @@ async function getById(id) {
 }
 
 async function create(data) {
+  await ensureHierarchyColumns();
   const {
     nombre, descripcion, precio, estado,
     id_tipo_vehiculo, foto,
