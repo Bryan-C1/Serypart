@@ -13,6 +13,8 @@ function fromApi(cliente) {
     email: cliente.email || "",
     telefono: cliente.telefono || "",
     direccion: cliente.direccion || "",
+    municipio: cliente.municipio || "",
+    departamento: cliente.departamento || "",
     cedula: [cliente.tipo_documento, cliente.numero_documento].filter(Boolean).join("-"),
     vehiculos: Number(cliente.vehiculos || 0),
     ultimaVisita: cliente.ultima_visita ? String(cliente.ultima_visita).slice(0, 10) : "",
@@ -29,6 +31,8 @@ function toApi(cliente) {
     numero_documento: cliente.numeroDocumento ?? cliente.numero_documento,
     telefono: cliente.telefono || "",
     direccion: cliente.direccion || "",
+    municipio: cliente.municipio || "",
+    departamento: cliente.departamento || "",
     email: cliente.email || "",
     estado: cliente.estado || "activo",
     fecha_registro: cliente.fechaRegistro || cliente.fecha_registro || new Date().toISOString().slice(0, 10),
@@ -39,6 +43,11 @@ export async function getClientes() {
   const rows = await apiRequest("/clientes");
   if (!Array.isArray(rows)) throw new Error("La API devolvió un formato inválido para los clientes.");
   return rows.map(fromApi);
+}
+
+export async function getClientesActivos() {
+  const clientes = await getClientes();
+  return clientes.filter((cliente) => String(cliente.estado || "").trim().toLowerCase() !== "anulado");
 }
 
 export async function createCliente(cliente) {
@@ -54,4 +63,8 @@ export async function updateCliente(id, cliente) {
     method: "PUT",
     body: toApi(cliente),
   }));
+}
+
+export async function deleteCliente(id) {
+  await apiRequest(`/clientes/${id}`, { method: "DELETE" });
 }

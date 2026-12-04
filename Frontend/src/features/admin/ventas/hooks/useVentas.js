@@ -3,13 +3,20 @@ import { emptyForm } from "../services/ventasData";
 import { createCita } from "../../agendamiento/services/agendamientoService";
 import { createVenta, getMetodosPago, getVentas, updateVenta } from "../services/ventasService";
 
-const itemsPerPage = 8;
+const itemsPerPage = 5;
+
+function hasValue(value) {
+  return value !== null && value !== undefined && String(value).trim() !== "";
+}
 
 export function useVentas() {
   const [ventas, setVentas] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [filterMetodo, setFilterMetodo] = useState("todos");
+  const [historyFechaDesde, setHistoryFechaDesde] = useState("");
+  const [historyFechaHasta, setHistoryFechaHasta] = useState("");
+  const [sortDirection, setSortDirection] = useState("desc");
   const [showFilters, setShowFilters] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -56,12 +63,31 @@ export function useVentas() {
         : v.estado === filterEstado;
     const matchMetodo = filterMetodo === "todos" || v.id_metodo_pago === Number(filterMetodo);
     return matchSearch && matchEstado && matchMetodo;
+  }).sort((first, second) => {
+    const totalOrder = Number(first.total || 0) - Number(second.total || 0);
+    const saleOrder = Number(first.id_venta) - Number(second.id_venta);
+    return (totalOrder || saleOrder) * (sortDirection === "asc" ? 1 : -1);
   });
 
   const totalPages = Math.max(Math.ceil(filtered.length / itemsPerPage), 1);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
   const paginatedVentas = filtered.slice(startIndex, endIndex);
+  const historyVentas = [...ventas].sort((first, second) => {
+    const totalOrder = Number(first.total || 0) - Number(second.total || 0);
+    const saleOrder = Number(first.id_venta) - Number(second.id_venta);
+    return (totalOrder || saleOrder) * (sortDirection === "asc" ? 1 : -1);
+  });
+  const filteredHistoryVentas = historyVentas.filter((venta) => {
+    const fecha = String(venta.fecha_venta || "").slice(0, 10);
+    if ((historyFechaDesde || historyFechaHasta) && !fecha) return false;
+    return (!historyFechaDesde || fecha >= historyFechaDesde)
+      && (!historyFechaHasta || fecha <= historyFechaHasta);
+  });
+  const historyTotalPages = Math.max(Math.ceil(filteredHistoryVentas.length / itemsPerPage), 1);
+  const historyStartIndex = filteredHistoryVentas.length ? startIndex + 1 : 0;
+  const historyEndIndex = Math.min(endIndex, filteredHistoryVentas.length);
+  const paginatedHistoryVentas = filteredHistoryVentas.slice(startIndex, endIndex);
 
   const totalIngresado = ventas.filter((v) => v.estado === "pagada").reduce((a, v) => a + Number(v.total || 0), 0);
   const stats = {
@@ -80,7 +106,12 @@ export function useVentas() {
   };
 
   const handleGuardarNuevo = async () => {
-    if (!formData.id_cliente || !formData.id_metodo_pago || !formData.fecha_venta || !formData.items?.length) {
+    if (
+      !hasValue(formData.id_cliente)
+      || !hasValue(formData.id_metodo_pago)
+      || !hasValue(formData.fecha_venta)
+      || !formData.items?.length
+    ) {
       setError("Completa el cliente, la fecha, el método de pago y agrega al menos un concepto.");
       return;
     }
@@ -93,10 +124,15 @@ export function useVentas() {
         setError("Agrega al menos un servicio para crear una cita.");
         return;
       }
+      if (!hasValue(formData.cita_id_mecanico)) {
+        setError("Selecciona un mecánico disponible para crear la cita.");
+        return;
+      }
       try {
         const cita = await createCita({
           id_vehiculo: Number(formData.cita_id_vehiculo),
           id_cliente: Number(formData.id_cliente),
+          id_mecanico: Number(formData.cita_id_mecanico),
           fecha_cita: formData.cita_fecha,
           hora_cita: formData.cita_hora,
           estado: "programada",
@@ -130,7 +166,7 @@ export function useVentas() {
 
   const handleGuardarEdicion = async () => {
     if (!selected) return;
-    if (!formData.id_cliente || !formData.id_metodo_pago || !formData.fecha_venta) {
+    if (!hasValue(formData.id_cliente) || !hasValue(formData.id_metodo_pago) || !hasValue(formData.fecha_venta)) {
       setError("Completa el cliente, la fecha y el método de pago.");
       return;
     }
@@ -215,14 +251,30 @@ export function useVentas() {
   const handleSearchChange = (value) => { setSearchTerm(value); setCurrentPage(1); };
   const handleFilterEstadoChange = (value) => { setFilterEstado(value); setCurrentPage(1); };
   const handleFilterMetodoChange = (value) => { setFilterMetodo(value); setCurrentPage(1); };
+  const handleHistoryFechaDesdeChange = (value) => { setHistoryFechaDesde(value); setCurrentPage(1); };
+  const handleHistoryFechaHastaChange = (value) => { setHistoryFechaHasta(value); setCurrentPage(1); };
+  const handleToggleSortDirection = () => {
+    setSortDirection((current) => current === "asc" ? "desc" : "asc");
+    setCurrentPage(1);
+  };
+  const clearHistoryDateFilter = () => {
+    setHistoryFechaDesde("");
+    setHistoryFechaHasta("");
+    setCurrentPage(1);
+  };
 
   return {
     ventas, searchTerm, setSearchTerm, filterEstado, setFilterEstado, error, loading, loadVentas, metodosPago, updatingSaleId,
     filterMetodo, setFilterMetodo, showFilters, setShowFilters,
     showModal, showDetailModal, showEditModal, showCancelModal, showActivateModal, activationStatus, selected, formData, setFormData,
     filtered, stats, currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedVentas,
+    filteredHistoryVentas, historyFechaDesde, historyFechaHasta,
+    sortDirection,
+    historyTotalPages, historyStartIndex, historyEndIndex, paginatedHistoryVentas,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleAnular, handleConfirmarAnular, handleCambiarEstado, handleConfirmarActivacion, closeAll, clearFilters,
     handleSearchChange, handleFilterEstadoChange, handleFilterMetodoChange,
+    handleHistoryFechaDesdeChange, handleHistoryFechaHastaChange, clearHistoryDateFilter,
+    handleToggleSortDirection,
   };
 }

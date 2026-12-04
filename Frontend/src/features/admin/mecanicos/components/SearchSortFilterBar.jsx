@@ -1,6 +1,5 @@
-import { Search, ArrowUpDown, Filter, Download } from "lucide-react";
+import { Search, ArrowUp, ArrowDown, Filter, Download } from "lucide-react";
 import { especialidades } from "../services/mecanicosData";
-import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 import { FilterOptionsList } from "../../../../shared/ui/filter-options-list";
 
 const ESTADOS = ["todos", "activo", "inactivo", "vacaciones", "anulados"];
@@ -8,7 +7,7 @@ const ESTADOS = ["todos", "activo", "inactivo", "vacaciones", "anulados"];
 export function SearchSortFilterBar({
   searchTerm, onSearchChange, sortBy, onSortChange,
   showFilters, onToggleFilters, filterEstado, onFilterEstadoChange,
-  filterEspecialidad, onFilterEspecialidadChange, onClearFilters,
+  filterEspecialidad, onFilterEspecialidadChange, onClearFilters, onExport,
 }) {
   return (
     <>
@@ -23,18 +22,16 @@ export function SearchSortFilterBar({
             className="w-full pl-10 pr-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
-        <div className="relative">
-          <SearchableSelect
-            value={sortBy}
-            onChange={(e) => onSortChange(e.target.value)}
-            searchable={false}
-            className="sort-filter-select appearance-none pl-10 pr-10 py-2 border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring cursor-pointer hover:bg-accent transition-colors"
-          >
-            <option value="nombre-asc">Nombre A-Z</option>
-            <option value="nombre-desc">Nombre Z-A</option>
-          </SearchableSelect>
-          <ArrowUpDown className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-foreground pointer-events-none" />
-        </div>
+        <button
+          type="button"
+          onClick={() => onSortChange(sortBy === "nombre-asc" ? "nombre-desc" : "nombre-asc")}
+          aria-label={`Ordenar mecánicos por nombre de forma ${sortBy === "nombre-asc" ? "ascendente" : "descendente"}`}
+          title={`Orden por nombre ${sortBy === "nombre-asc" ? "ascendente" : "descendente"}`}
+          className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+        >
+          {sortBy === "nombre-asc" ? <ArrowUp className="w-5 h-5" /> : <ArrowDown className="w-5 h-5" />}
+          {sortBy === "nombre-asc" ? "Ascendente" : "Descendente"}
+        </button>
         <div className="relative">
           <button
             onClick={() => onToggleFilters(!showFilters)}
@@ -42,6 +39,9 @@ export function SearchSortFilterBar({
           >
             <Filter className="w-5 h-5" />
             Filtros
+            {(filterEstado !== "todos" || filterEspecialidad !== "todas") && (
+              <span className={`h-2 w-2 rounded-full ${showFilters ? "bg-primary-foreground" : "bg-primary"}`} />
+            )}
           </button>
           {showFilters && (
             <div className="absolute right-0 top-full z-50 mt-2">
@@ -49,7 +49,10 @@ export function SearchSortFilterBar({
                 <FilterOptionsList
                   className="w-full"
                   value={filterEstado}
-                  onChange={onFilterEstadoChange}
+                  onChange={(value) => {
+                    onFilterEstadoChange(value);
+                    onToggleFilters(false);
+                  }}
                   options={ESTADOS.map((opt) => ({
                     value: opt,
                     label: opt === "todos" ? "Todos" : opt === "activo" ? "Activos" : opt === "inactivo" ? "Inactivos" : opt === "vacaciones" ? "Vacaciones" : "Anulados",
@@ -58,7 +61,10 @@ export function SearchSortFilterBar({
                 <FilterOptionsList
                   className="w-full"
                   value={filterEspecialidad}
-                  onChange={onFilterEspecialidadChange}
+                  onChange={(value) => {
+                    onFilterEspecialidadChange(value);
+                    onToggleFilters(false);
+                  }}
                   options={[
                     { value: "todas", label: "Todas" },
                     ...especialidades.map((especialidad) => ({ value: especialidad, label: especialidad })),
@@ -66,7 +72,10 @@ export function SearchSortFilterBar({
                 />
                 <button
                   type="button"
-                  onClick={onClearFilters}
+                  onClick={() => {
+                    onClearFilters();
+                    onToggleFilters(false);
+                  }}
                   className="col-span-2 rounded-lg border-t border-border px-3 py-2 text-left text-sm text-primary hover:bg-accent"
                 >
                   Limpiar filtros
@@ -75,9 +84,13 @@ export function SearchSortFilterBar({
             </div>
           )}
         </div>
-        <button className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors">
+        <button
+          type="button"
+          onClick={onExport}
+          className="flex items-center gap-2 px-4 py-2 border border-border rounded-lg hover:bg-accent transition-colors"
+        >
           <Download className="w-5 h-5" />
-          Exportar
+          Exportar Excel
         </button>
       </div>
 

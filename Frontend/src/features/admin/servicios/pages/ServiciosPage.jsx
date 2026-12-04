@@ -2,20 +2,21 @@ import { Plus } from "lucide-react";
 import { useServicios } from "../hooks/useServicios";
 import { StatsRow } from "../components/StatsRow";
 import { SearchFilterBar } from "../components/SearchFilterBar";
-import { ServicioCardGrid } from "../components/ServicioCardGrid";
-import { ServiciosTable } from "../components/ServiciosTable";
-import { ServicioDetailModal } from "../components/ServicioDetailModal";
+import { ServicioExplorer } from "../components/ServicioExplorer";
 import { ServicioFormModal } from "../components/ServicioFormModal";
 import { DeleteConfirmModal } from "../components/DeleteConfirmModal";
 import { PaginationBar } from "../../components/PaginationBar";
 
 export default function ServiciosPage() {
   const {
-    searchTerm, filterEstado, setFilterEstado, loading, saving, error, loadServicios,
-    showFilter, setShowFilter, viewMode, setViewMode, modal, selected, form, setForm, deleteId, setDeleteId,
+    servicios, searchTerm, filterEstado, setFilterEstado, loading, saving, error, loadServicios,
+    filterCategoria, filterPrecioMin, filterPrecioMax,
+    sortDirection,
+    showFilter, setShowFilter, modal, selected, form, setForm, deleteId, setDeleteId,
     filteredServicios, stats, currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedServicios,
-    openCrear, openEditar, openVer, closeModal, handleToggleEstado, handleGuardar, handleEliminar, clearFilters,
-    handleSearchChange, handleFilterEstadoChange, handleViewModeChange,
+    openCrear, openCrearSubservicio, openEditar, openVer, backFromForm, closeModal, handleToggleEstado, handleGuardar, handleEliminar, cancelarEliminar, clearFilters, handleExport,
+    handleSearchChange, handleFilterEstadoChange, handleFilterCategoriaChange,
+    handleFilterPrecioMinChange, handleFilterPrecioMaxChange, handleSortDirectionChange,
   } = useServicios();
 
   return (
@@ -42,14 +43,21 @@ export default function ServiciosPage() {
           onSearchChange={handleSearchChange}
           filterEstado={filterEstado}
           onFilterEstadoChange={handleFilterEstadoChange}
+          filterCategoria={filterCategoria}
+          onFilterCategoriaChange={handleFilterCategoriaChange}
+          filterPrecioMin={filterPrecioMin}
+          onFilterPrecioMinChange={handleFilterPrecioMinChange}
+          filterPrecioMax={filterPrecioMax}
+          onFilterPrecioMaxChange={handleFilterPrecioMaxChange}
+          sortDirection={sortDirection}
+          onSortDirectionChange={handleSortDirectionChange}
+          onExport={handleExport}
           showFilter={showFilter}
           onToggleFilter={setShowFilter}
           onClearFilters={clearFilters}
-          viewMode={viewMode}
-          onViewModeChange={handleViewModeChange}
         />
 
-        {error && (
+        {error && deleteId === null && (
           <div role="alert" className="my-4 flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm">
             <span>{error}</span>
             <button onClick={loadServicios} className="font-medium text-primary hover:underline">Reintentar</button>
@@ -58,21 +66,17 @@ export default function ServiciosPage() {
 
         {loading ? (
           <p className="py-10 text-center text-sm text-muted-foreground">Cargando servicios...</p>
-        ) : viewMode === "cards" ? (
-          <ServicioCardGrid
-            servicios={paginatedServicios}
-            onToggleEstado={handleToggleEstado}
-            onVer={openVer}
-            onEditar={openEditar}
-            onEliminar={setDeleteId}
-          />
         ) : (
-          <ServiciosTable
-            servicios={paginatedServicios}
-            onToggleEstado={handleToggleEstado}
-            onVer={openVer}
-            onEditar={openEditar}
-            onEliminar={setDeleteId}
+          <ServicioExplorer
+            roots={paginatedServicios}
+            allServices={servicios}
+            selected={selected}
+            searchTerm={searchTerm}
+            onSelect={openVer}
+            onEdit={openEditar}
+            onToggleStatus={handleToggleEstado}
+            onAddSubservice={openCrearSubservicio}
+            onDelete={setDeleteId}
           />
         )}
 
@@ -87,11 +91,9 @@ export default function ServiciosPage() {
         />
       </div>
 
-      <ServicioDetailModal open={modal === "ver"} servicio={selected} onClose={closeModal} onEditar={openEditar} />
+      <ServicioFormModal modal={modal} form={form} setForm={setForm} onClose={closeModal} onBack={backFromForm} onGuardar={handleGuardar} saving={saving} error={error} />
 
-      <ServicioFormModal modal={modal} form={form} setForm={setForm} onClose={closeModal} onGuardar={handleGuardar} saving={saving} error={error} />
-
-      <DeleteConfirmModal deleteId={deleteId} onCancel={() => setDeleteId(null)} onConfirm={handleEliminar} />
+      <DeleteConfirmModal deleteId={deleteId} onCancel={cancelarEliminar} onConfirm={handleEliminar} error={error} />
     </div>
   );
 }

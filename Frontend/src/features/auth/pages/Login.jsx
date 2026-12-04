@@ -4,7 +4,6 @@ import { Mail } from "lucide-react";
 import { useState } from "react";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthHeading } from "../components/AuthHeading";
-import { BackToHomeLink } from "../components/BackToHomeLink";
 import { ImageAside } from "../components/ImageAside";
 import { TextField } from "../components/TextField";
 import { PasswordField } from "../components/PasswordField";
@@ -52,7 +51,7 @@ export default function Login() {
     <AuthLayout aside={<ImageAside />}>
       <AuthHeading title="Iniciar Sesión" subtitle="Ingresa a tu cuenta para continuar" />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-4">
         <TextField
           id="email"
           name="email"
@@ -79,9 +78,9 @@ export default function Login() {
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-3">
           <Checkbox id="remember">Recordar sesión</Checkbox>
-          <Link to="/recuperar-password" className="text-sm text-auth-primary hover:underline">
+          <Link to="/recuperar-password" className="text-[11px] font-medium text-[#2563eb] transition-colors hover:text-[#123b5d] hover:underline">
             ¿Olvidaste tu contraseña?
           </Link>
         </div>
@@ -89,14 +88,12 @@ export default function Login() {
         <SubmitButton disabled={submitting}>{submitting ? "Iniciando sesión..." : "Iniciar Sesión"}</SubmitButton>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted-foreground">
+      <p className="mt-5 text-center text-xs text-[#64748b]">
         ¿No tienes cuenta?{" "}
-        <Link to="/registro" className="text-auth-primary hover:underline font-medium">
-          Regístrate aquí
+        <Link to="/registro" className="font-semibold text-[#2563eb] transition-colors hover:text-[#123b5d] hover:underline">
+          Registrarse
         </Link>
       </p>
-
-      <BackToHomeLink />
     </AuthLayout>
   );
 }

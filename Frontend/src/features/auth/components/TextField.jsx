@@ -11,19 +11,19 @@ export function TextField({
 }) {
   return (
     <div className={wrapperClassName}>
-      <label htmlFor={id} className="block text-sm font-medium mb-2">
+      <label htmlFor={id} className="mb-2 block text-[12px] font-semibold text-[#1f2937]">
         {label}
       </label>
       <div className="relative">
-        <Icon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+        {Icon && <Icon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748b]" />}
         <input
           id={id}
-          className={`w-full pl-10 ${rightSlot ? "pr-12" : "pr-4"} py-3 bg-input-background border border-border rounded-lg text-gray-900 placeholder:text-muted-foreground ${placeholderClassName} focus:outline-none focus:ring-2 focus:ring-ring`}
+          className={`w-full ${Icon ? "pl-10" : "pl-3"} ${rightSlot ? "pr-10" : "pr-3"} rounded-md border border-[#d9e0e7] bg-white py-[10px] text-[13px] font-normal text-[#17202a] placeholder:text-[#64748b] shadow-[0_1px_2px_rgba(18,59,93,0.04)] outline-none transition-all duration-200 focus:border-[#2563eb] focus:ring-2 focus:ring-[#dbeafe] ${placeholderClassName}`}
           {...inputProps}
         />
         {rightSlot}
       </div>
-      {hint && <p className="text-xs text-muted-foreground mt-1">{hint}</p>}
+      {hint && <p className="mt-2 text-xs text-[#6b7280]">{hint}</p>}
     </div>
   );
 }

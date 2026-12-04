@@ -3,7 +3,7 @@
 API REST para el proyecto SeryPart, consumida por la app Flutter con Clean
 Architecture (domain / data / presentation).
 
-Estructura **explícita**: cada una de las 22 tablas tiene su propio archivo
+Estructura **explícita**: cada tabla tiene su propio archivo
 de modelo, controlador y rutas — sin abstracciones genéricas, para que sea
 fácil de leer y de explicar tabla por tabla.
 
@@ -16,7 +16,44 @@ cp .env.example .env
 ```
 
 Edita `.env` con tus datos de conexión (usa `serypart.sql` para crear la
-base de datos e importar las tablas).
+base de datos e importar las tablas). Configura también `JWT_SECRET` con una
+clave aleatoria larga; esta variable es necesaria para iniciar sesión y validar
+los tokens. No compartas ni agregues tu archivo `.env` al repositorio.
+
+Después, ejecuta las migraciones pendientes en orden. Para habilitar
+la gestión de mecánicos, aplica `migrations/001_roles_permisos.sql`; esta
+migración agrega `roles.estado`, usado para seleccionar el rol activo al crear
+un mecánico. Para habilitar asignaciones de mecánicos en citas, aplica
+`migrations/006_asignar_mecanicos_agendamiento.sql` y
+`migrations/007_registrar_historial_servicios.sql`. La migración 007 llena
+el historial con citas completadas y ventas pagadas que ocurrieron después
+de una cita completada. La tabla `mecanicos` existente conserva su relación
+con `usuarios`. Para registrar asistencias de mecánicos,
+aplica `migrations/009_mecanicos_asistencia_trabajos.sql` en la base de datos
+antes de iniciar el servidor. Cada asistencia guarda fecha y horas de entrada
+y salida dentro del horario del taller (lunes a viernes, 08:00 a 17:00;
+sábados, 08:00 a 14:00). Después aplica
+`migrations/010_ventas_mecanico_servicios.sql` para asociar ventas con citas y
+guardar repuestos y servicios en `detalle_venta`; la migración amplía esa tabla
+y no crea una tabla adicional. El calendario mensual permite registrar asistencia y
+consultar los trabajos de cada día desde las ventas no canceladas asociadas a
+citas del mecánico. La liquidación mensual suma los subtotales de esos servicios
+únicamente en los días con asistencia; no incluye repuestos.
+Aplica también `migrations/012_servicios_jerarquia.sql` para habilitar códigos
+jerárquicos de servicios de hasta tres niveles.
+Si `agendamiento.id_mecanico` tiene una clave foránea heredada hacia
+`usuarios.id_usuario`, aplica `migrations/011_agendamiento_mecanicos_fk.sql`
+para enlazar las citas con `mecanicos.id_mecanico` y conservar las asignaciones
+de mecánicos existentes.
+Aplica `migrations/014_citas_mecanicos_por_duracion.sql` para permitir varias
+citas pendientes por mecánico cuando sus horarios no se traslapan. Aplica
+después `migrations/015_servicios_duracion_minutos.sql` para guardar la duración
+de cada servicio en minutos enteros; la migración convierte los formatos de
+duración reconocidos y deja los demás pendientes de corregir. En la aplicación
+se puede capturar la duración en minutos u horas. La duración de cada cita se
+calcula sumando los minutos de sus servicios.
+Aplica `migrations/016_notificaciones.sql` para guardar notificaciones
+automáticas de nuevas citas, ventas, repuestos, proveedores y compras.
 
 ## 2. Ejecutar
 
@@ -36,7 +73,7 @@ src/
   models/<tabla>.model.js    -> queries SQL de esa tabla (getAll, getById, create, update, remove)
   controllers/<tabla>.controller.js -> recibe req/res y llama al modelo
   routes/<tabla>.routes.js   -> define los 5 endpoints de esa tabla
-  routes/index.js            -> monta las 22 rutas + /auth
+  routes/index.js            -> monta las rutas + /auth
   middlewares/
     auth.middleware.js       -> valida el JWT
     error.middleware.js      -> maneja errores
@@ -70,6 +107,11 @@ En `usuarios`, `roles`, `compras`, `ventas`, `proveedores`,
 `detalle-compra` y `detalle-venta` el GET también pide token, por ser datos
 sensibles o administrativos. Los nombres exactos de ruta de cada tabla están
 en `src/routes/index.js`.
+
+El módulo de mecánicos está disponible en `/api/mecanicos` (GET, GET por ID,
+POST, PUT y DELETE); todas sus rutas requieren autenticación.
+`GET /api/notificaciones` devuelve las 100 notificaciones más recientes y
+requiere autenticación.
 
 `usuarios` nunca devuelve el campo `contraseña` en las respuestas.
 

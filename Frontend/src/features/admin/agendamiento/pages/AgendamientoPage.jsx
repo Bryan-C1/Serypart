@@ -3,7 +3,7 @@ import { Plus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { StatusConfirmModal } from "../../components/StatusConfirmModal";
 import { useAgendamiento } from "../hooks/useAgendamiento";
-import { getFechaLocalActual } from "../services/agendamientoData";
+import { getFechaLocalActual, getUsuarioNombre } from "../services/agendamientoData";
 import { MonthCalendarCard } from "../components/MonthCalendarCard";
 import { CitaDetailModal } from "../components/CitaDetailModal";
 import { TodayAppointmentsList } from "../components/TodayAppointmentsList";
@@ -13,14 +13,18 @@ import { NewCitaModal } from "../components/NewCitaModal";
 export default function AgendamientoPage() {
   const [citaDetalle, setCitaDetalle] = useState(null);
   const [citaPendienteEdicion, setCitaPendienteEdicion] = useState(null);
+  const [motivoAnulacion, setMotivoAnulacion] = useState("");
+  const [sortDirection, setSortDirection] = useState("asc");
   const [fechaCitasVisible, setFechaCitasVisible] = useState(getFechaLocalActual);
   const {
     showModal, selectedCita, selectedDate, days, blanks, citas, monthLabel, currentDate,
     catalogs, catalogsLoading, catalogsError, loading, error, saving, loadCitas, loadCatalogs,
     cambiarMes, volverAlDiaActual, navegarAFecha, abrirNuevaCita, abrirEdicion, cerrarModal, anularCita, cambiarEstadoCita, handleGuardarCita,
+    handleExportCitas,
   } = useAgendamiento();
   const [searchParams] = useSearchParams();
   const [filterEstado, setFilterEstado] = useState("todos");
+  const citaId = searchParams.get("cita");
   const vehiculoId = searchParams.get("vehiculo");
   const clienteId = searchParams.get("cliente");
   const filtrarCitas = (lista) => lista.filter((cita) => (
@@ -33,6 +37,12 @@ export default function AgendamientoPage() {
       : filterEstado === "anulados"
         ? cita.estado === "cancelada"
         : cita.estado === filterEstado);
+  const citasOrdenadas = [...citasFiltradas].sort((first, second) => {
+    const firstClient = getUsuarioNombre(first.id_usuario, first.nombre_cliente);
+    const secondClient = getUsuarioNombre(second.id_usuario, second.nombre_cliente);
+    const comparison = firstClient.localeCompare(secondClient, "es", { sensitivity: "base" });
+    return sortDirection === "asc" ? comparison : -comparison;
+  });
   const vistaFiltrada = vehiculoId || clienteId;
   const citasFiltradasKey = citasFiltradas.map((cita) => `${cita.id}:${cita.fecha_cita}`).join("|");
   const irAlDiaActual = () => {
@@ -40,9 +50,29 @@ export default function AgendamientoPage() {
     setFechaCitasVisible(getFechaLocalActual());
   };
   const handleCambiarEstadoCita = async (cita, estado) => {
+    if (estado === "cancelada") {
+      setCitaPendienteEdicion({ ...cita, accion: "anular" });
+      setMotivoAnulacion("");
+      return false;
+    }
     const updated = await cambiarEstadoCita(cita, estado);
     if (updated && cita.estado === "cancelada" && filterEstado === "anulados") setFilterEstado("todos");
+    return updated;
   };
+  const solicitarAnulacion = (cita) => {
+    setCitaPendienteEdicion({ ...cita, accion: "anular" });
+    setMotivoAnulacion("");
+  };
+
+  useEffect(() => {
+    if (!citaId) return;
+    const cita = citas.find((item) => String(item.id) === citaId);
+    if (!cita) return;
+
+    setFechaCitasVisible(cita.fecha_cita);
+    navegarAFecha(cita.fecha_cita);
+    setCitaDetalle(cita);
+  }, [citaId, citas, navegarAFecha]);
 
   useEffect(() => {
     if (!vistaFiltrada || citasFiltradas.length === 0) return;
@@ -86,6 +116,12 @@ export default function AgendamientoPage() {
         </div>
       )}
 
+      {citaId && !loading && !error && !citas.some((cita) => String(cita.id) === citaId) && (
+        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+          No se encontró la cita solicitada (ID {citaId}).
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-2" aria-label="Filtrar citas por estado">
         {[
           ["todos", "Todas"],
@@ -124,7 +160,17 @@ export default function AgendamientoPage() {
           : <TodayAppointmentsList citas={citasFiltradas} fecha={fechaCitasVisible} onCitaClick={setCitaDetalle} />}
       </div>
 
-      {!loading && <UpcomingAppointmentsTable citas={citasFiltradas} onCitaClick={setCitaDetalle} onChangeStatus={handleCambiarEstadoCita} />}
+      {!loading && (
+        <UpcomingAppointmentsTable
+          key={`${filterEstado}:${vehiculoId || ""}:${clienteId || ""}`}
+          citas={citasOrdenadas}
+          onCitaClick={setCitaDetalle}
+          onChangeStatus={handleCambiarEstadoCita}
+          sortDirection={sortDirection}
+          onToggleSortDirection={() => setSortDirection((direction) => direction === "asc" ? "desc" : "asc")}
+          onExport={() => handleExportCitas(citasOrdenadas)}
+        />
+      )}
 
       <NewCitaModal
         open={showModal}
@@ -132,6 +178,7 @@ export default function AgendamientoPage() {
         onSave={handleGuardarCita}
         initialData={selectedCita}
         initialDate={selectedDate}
+        citas={citas}
         catalogs={catalogs}
         catalogsLoading={catalogsLoading}
         catalogsError={catalogsError}
@@ -144,10 +191,11 @@ export default function AgendamientoPage() {
         onClose={() => setCitaDetalle(null)}
         onEditar={() => {
           setCitaPendienteEdicion(citaDetalle);
+          setMotivoAnulacion("");
           setCitaDetalle(null);
         }}
         onAnular={() => {
-          setCitaPendienteEdicion({ ...citaDetalle, accion: "anular" });
+          solicitarAnulacion(citaDetalle);
           setCitaDetalle(null);
         }}
       />
@@ -159,11 +207,23 @@ export default function AgendamientoPage() {
         title={citaPendienteEdicion?.accion === "anular" ? "Anular cita" : "Editar cita"}
         actionText={citaPendienteEdicion?.accion === "anular" ? "anular" : "editar"}
         actionLabel={citaPendienteEdicion?.accion === "anular" ? "Anular cita" : "Editar cita"}
-        onCancel={() => setCitaPendienteEdicion(null)}
-        onConfirm={() => {
-          if (citaPendienteEdicion.accion === "anular") anularCita(citaPendienteEdicion);
-          else abrirEdicion(citaPendienteEdicion);
+        reasonRequired={citaPendienteEdicion?.accion === "anular"}
+        reasonValue={motivoAnulacion}
+        onReasonChange={setMotivoAnulacion}
+        errorMessage={citaPendienteEdicion?.accion === "anular" ? error : ""}
+        onCancel={() => {
           setCitaPendienteEdicion(null);
+          setMotivoAnulacion("");
+        }}
+        onConfirm={async () => {
+          if (citaPendienteEdicion.accion === "anular") {
+            const cancelled = await anularCita(citaPendienteEdicion, motivoAnulacion);
+            if (!cancelled) return;
+          } else {
+            abrirEdicion(citaPendienteEdicion);
+          }
+          setCitaPendienteEdicion(null);
+          setMotivoAnulacion("");
         }}
       />
     </div>

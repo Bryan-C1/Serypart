@@ -4,13 +4,16 @@ const searchTargets = [
   {
     type: 'clientes',
     label: 'Cliente',
-    sql: `SELECT u.id_usuario AS id,
-                 CONCAT_WS(' ', u.nombre, u.apellido) AS title,
-                 CONCAT_WS(' · ', NULLIF(u.email, ''), NULLIF(u.telefono, '')) AS subtitle,
-                 CONCAT_WS(' ', u.nombre, u.apellido, u.email, u.telefono, u.numero_documento) AS searchable
-            FROM usuarios u
-           WHERE CONCAT_WS(' ', u.nombre, u.apellido, u.email, u.telefono, u.numero_documento) LIKE ?
-           ORDER BY u.nombre
+    sql: `SELECT c.id_cliente AS id,
+                 CONCAT_WS(' ', c.nombre, c.apellido) AS title,
+                 CONCAT_WS(' · ', NULLIF(c.email, ''), NULLIF(c.telefono, '')) AS subtitle,
+                 CONCAT_WS(' ', c.nombre, c.apellido, c.email, c.telefono,
+                           c.numero_documento, c.tipo_documento) AS searchable
+            FROM clientes c
+           WHERE LOWER(TRIM(COALESCE(c.estado, ''))) <> 'anulado'
+             AND CONCAT_WS(' ', c.nombre, c.apellido, c.email, c.telefono,
+                           c.numero_documento, c.tipo_documento) LIKE ?
+           ORDER BY c.nombre
            LIMIT 8`,
   },
   {
@@ -57,6 +60,21 @@ const searchTargets = [
             FROM proveedor
            WHERE CONCAT_WS(' ', nombre_empresa, nombre_cliente, nit, email, telefono, direccion) LIKE ?
            ORDER BY nombre_empresa
+           LIMIT 8`,
+  },
+  {
+    type: 'mecanicos',
+    label: 'Mecánico',
+    sql: `SELECT m.id_mecanico AS id,
+                 CONCAT_WS(' ', u.nombre, u.apellido) AS title,
+                 CONCAT_WS(' · ', NULLIF(m.especialidad, ''), NULLIF(u.email, ''), NULLIF(u.telefono, '')) AS subtitle,
+                 CONCAT_WS(' ', u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
+                           u.email, u.telefono, m.especialidad, m.turno, u.estado) AS searchable
+            FROM mecanicos m
+            JOIN usuarios u ON u.id_usuario = m.id_usuario
+           WHERE CONCAT_WS(' ', u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
+                           u.email, u.telefono, m.especialidad, m.turno, u.estado) LIKE ?
+           ORDER BY u.nombre, u.apellido
            LIMIT 8`,
   },
   {
@@ -114,6 +132,12 @@ const detailQueries = {
   servicios: 'SELECT * FROM servicios WHERE id_servicio = ?',
   repuestos: 'SELECT * FROM repuestos WHERE id_repuesto = ?',
   proveedores: 'SELECT * FROM proveedor WHERE id_proveedor = ?',
+  mecanicos: `SELECT m.id_mecanico, m.id_usuario, m.especialidad, m.turno,
+                     u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
+                     u.fecha_registro, u.email, u.telefono, u.estado, u.direccion
+                FROM mecanicos m
+                JOIN usuarios u ON u.id_usuario = m.id_usuario
+               WHERE m.id_mecanico = ?`,
   citas: `SELECT a.*, CONCAT_WS(' ', u.nombre, u.apellido) AS cliente, v.placa,
                  s.nombre AS servicio
             FROM agendamiento a
@@ -141,8 +165,12 @@ async function search(req, res, next) {
   if (query.length < 2) return res.json([]);
 
   try {
+    const terms = query.split(/\s+/).filter(Boolean);
+    const patterns = terms.map(likeTerm);
+    const searchCondition = terms.map(() => 'LIKE ?').join(' AND ');
     const resultsByTarget = await Promise.all(searchTargets.map(async (target) => {
-      const [rows] = await pool.query(target.sql, [likeTerm(query)]);
+      const sql = target.sql.replace('LIKE ?', searchCondition);
+      const [rows] = await pool.query(sql, patterns);
       return rows.map(({ searchable, ...row }) => ({
         ...row,
         type: target.type,
@@ -159,15 +187,13 @@ async function search(req, res, next) {
 async function getClientDetails(req, res, next) {
   try {
     const id = req.params.id;
-    const [users] = await pool.query(
-      `SELECT u.id_usuario, u.nombre, u.apellido, u.numero_documento, u.tipo_documento,
-              u.fecha_registro, u.email, u.telefono, u.estado, r.nombre AS rol
-         FROM usuarios u
-         LEFT JOIN roles r ON r.id_rol = u.id_rol
-        WHERE u.id_usuario = ?`,
+    const [clients] = await pool.query(
+      `SELECT c.*, 'Cliente' AS rol
+         FROM clientes c
+        WHERE c.id_cliente = ?`,
       [id]
     );
-    if (!users.length) return res.status(404).json({ message: 'Cliente no encontrado.' });
+    if (!clients.length) return res.status(404).json({ message: 'Cliente no encontrado.' });
 
     const [vehicles] = await pool.query(
       `SELECT v.*, m.nombre AS marca, md.nombre AS modelo, tv.nombre AS tipo_vehiculo
@@ -175,9 +201,9 @@ async function getClientDetails(req, res, next) {
          LEFT JOIN marca m ON m.id_marca = v.id_marca
          LEFT JOIN modelo md ON md.id_modelo = v.id_modelo
          LEFT JOIN tipo_vehiculo tv ON tv.id_tipo_vehiculo = v.id_tipo_vehiculo
-        WHERE v.id_usuario = ?
+        WHERE v.id_cliente = ? OR v.id_usuario = ?
         ORDER BY v.id_vehiculo DESC`,
-      [id]
+      [id, clients[0].id_usuario || -1]
     );
     const [appointments] = await pool.query(
       `SELECT a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado, a.observaciones,
@@ -188,19 +214,24 @@ async function getClientDetails(req, res, next) {
          LEFT JOIN servicios s ON s.id_servicio = a.id_servicio
          LEFT JOIN detalle_agendamiento da ON da.id_agendamiento = a.id_agendamiento
          LEFT JOIN servicios sd ON sd.id_servicio = da.id_servicio
-        WHERE a.id_usuario = ?
+        WHERE a.id_cliente = ? OR a.id_usuario = ?
         GROUP BY a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado,
                  a.observaciones, v.id_vehiculo, v.placa
         ORDER BY a.fecha_cita DESC, a.hora_cita DESC`,
-      [id]
+      [id, clients[0].id_usuario || -1]
     );
     const [sales] = await pool.query(
-      `SELECT v.id_venta, v.fecha_venta, v.total, v.estado, mp.nombre AS metodo_pago
+      `SELECT v.id_venta, v.id_agendamiento, v.fecha_venta, v.total, v.estado,
+              mp.nombre AS metodo_pago, um.nombre AS mecanico_nombre,
+              um.apellido AS mecanico_apellido, a.observaciones AS observaciones_cita
          FROM venta v
          LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-        WHERE v.id_usuario = ?
+         LEFT JOIN agendamiento a ON a.id_agendamiento = v.id_agendamiento
+         LEFT JOIN mecanicos m ON m.id_mecanico = a.id_mecanico
+         LEFT JOIN usuarios um ON um.id_usuario = m.id_usuario
+        WHERE v.id_cliente = ? OR v.id_usuario = ?
         ORDER BY v.fecha_venta DESC, v.id_venta DESC`,
-      [id]
+      [id, clients[0].id_usuario || -1]
     );
 
     let vehicleHistory = [];
@@ -220,10 +251,13 @@ async function getClientDetails(req, res, next) {
 
     const salesWithItems = await Promise.all(sales.map(async (sale) => {
       const [items] = await pool.query(
-        `SELECT dv.id_detalle_venta, dv.id_repuesto, r.nombre AS repuesto,
+        `SELECT dv.id_detalle_venta, dv.id_repuesto, dv.id_servicio,
+                r.nombre AS repuesto, COALESCE(dv.nombre_servicio, s.nombre) AS servicio,
+                CASE WHEN dv.id_repuesto IS NULL THEN 'servicio' ELSE 'repuesto' END AS tipo,
                 dv.cantidad, dv.precio_unitario, dv.subtotal
            FROM detalle_venta dv
            LEFT JOIN repuestos r ON r.id_repuesto = dv.id_repuesto
+           LEFT JOIN servicios s ON s.id_servicio = dv.id_servicio
           WHERE dv.id_venta = ?`,
         [sale.id_venta]
       );
@@ -231,7 +265,7 @@ async function getClientDetails(req, res, next) {
     }));
 
     res.json({
-      cliente: users[0],
+      cliente: clients[0],
       vehiculos: vehicles,
       citas: appointments,
       ventas: salesWithItems,
@@ -254,14 +288,21 @@ async function getEntityDetails(req, res, next) {
     if (type === 'ventas' || type === 'compras') {
       const table = type === 'ventas' ? 'detalle_venta' : 'detalle_compra';
       const foreignKey = type === 'ventas' ? 'id_venta' : 'id_compra';
-      const [items] = await pool.query(
-        `SELECT d.id_repuesto, r.nombre AS repuesto, d.cantidad,
-                d.precio_unitario, d.subtotal
-           FROM ${table} d
-           LEFT JOIN repuestos r ON r.id_repuesto = d.id_repuesto
-          WHERE d.${foreignKey} = ?`,
-        [id]
-      );
+      const itemsQuery = type === 'ventas'
+        ? `SELECT d.id_repuesto, d.id_servicio,
+                  r.nombre AS repuesto, COALESCE(d.nombre_servicio, s.nombre) AS servicio,
+                  CASE WHEN d.id_repuesto IS NULL THEN 'servicio' ELSE 'repuesto' END AS tipo,
+                  d.cantidad, d.precio_unitario, d.subtotal
+             FROM ${table} d
+             LEFT JOIN repuestos r ON r.id_repuesto = d.id_repuesto
+             LEFT JOIN servicios s ON s.id_servicio = d.id_servicio
+            WHERE d.${foreignKey} = ?`
+        : `SELECT d.id_repuesto, r.nombre AS repuesto, d.cantidad,
+                  d.precio_unitario, d.subtotal
+             FROM ${table} d
+             LEFT JOIN repuestos r ON r.id_repuesto = d.id_repuesto
+            WHERE d.${foreignKey} = ?`;
+      const [items] = await pool.query(itemsQuery, [id]);
       record.items = items;
     }
     res.json(record);

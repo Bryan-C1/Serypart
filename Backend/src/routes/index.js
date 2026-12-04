@@ -1,6 +1,7 @@
 const { Router } = require('express');
 const authRoutes = require('./auth.routes');
 const agendamientoRoutes = require('./agendamiento.routes');
+const mecanicosRoutes = require('./mecanicos.routes');
 const comprasRoutes = require('./compras.routes');
 const detalle_agendamientoRoutes = require('./detalle-agendamiento.routes');
 const detalle_compraRoutes = require('./detalle-compra.routes');
@@ -21,6 +22,7 @@ const usuariosRoutes = require('./usuarios.routes');
 const vehiculosRoutes = require('./vehiculos.routes');
 const ventasRoutes = require('./ventas.routes');
 const clientesRoutes = require('./clientes.routes');
+const notificacionesRoutes = require('./notificaciones.routes');
 const searchRoutes = require('./search.routes');
 const vehicleCatalogRoutes = require('./vehicle-catalog.routes');
 
@@ -28,6 +30,7 @@ const router = Router();
 
 router.use('/auth', authRoutes);
 router.use('/agendamiento', agendamientoRoutes);
+router.use('/mecanicos', mecanicosRoutes);
 router.use('/compras', comprasRoutes);
 router.use('/detalle-agendamiento', detalle_agendamientoRoutes);
 router.use('/detalle-compra', detalle_compraRoutes);
@@ -48,6 +51,7 @@ router.use('/usuarios', usuariosRoutes);
 router.use('/vehiculos', vehiculosRoutes);
 router.use('/ventas', ventasRoutes);
 router.use('/clientes', clientesRoutes);
+router.use('/notificaciones', notificacionesRoutes);
 router.use('/busqueda', searchRoutes);
 router.use('/catalogo-vehiculos', vehicleCatalogRoutes);
 

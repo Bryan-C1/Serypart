@@ -5,7 +5,6 @@ import { Mail, Lock, User, Phone } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthHeading } from "../components/AuthHeading";
 import { FormSection } from "../components/FormSection";
-import { BackToHomeLink } from "../components/BackToHomeLink";
 import { FeaturesAside } from "../components/FeaturesAside";
 import { TextField } from "../components/TextField";
 import { PasswordField } from "../components/PasswordField";
@@ -31,25 +30,28 @@ export default function Registro() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setError("");
     if (values.password !== values.confirmPassword) {
-      setError("Las contraseñas no coinciden");
+      setError("Las contraseñas no coinciden.");
       return;
     }
     if (!values.aceptaTerminos) {
-      setError("Debes aceptar los términos y condiciones");
+      setError("Debes aceptar los términos y condiciones.");
       return;
     }
-    setError("");
+
+    const telefono = values.telefono.replace(/\D/g, "");
+    if (telefono.length !== 10) {
+      setError("El teléfono debe tener exactamente 10 dígitos.");
+      return;
+    }
+
     setSubmitting(true);
+    let cuentaCreada = false;
+    const [nombre, ...apellidoPartes] = values.nombreCompleto.trim().split(/\s+/);
+    const email = values.email.trim();
 
     try {
-      const [nombre, ...apellidoPartes] = values.nombreCompleto.trim().split(/\s+/);
-      const email = values.email.trim();
-      const telefono = values.telefono.replace(/\D/g, "");
-      if (telefono.length !== 10) {
-        throw new Error("El teléfono debe tener exactamente 10 dígitos.");
-      }
-
       await apiRequest("/auth/register", {
         method: "POST",
         authenticated: false,
@@ -61,6 +63,7 @@ export default function Registro() {
           telefono,
         },
       });
+      cuentaCreada = true;
 
       const result = await apiRequest("/auth/login", {
         method: "POST",
@@ -77,20 +80,22 @@ export default function Registro() {
       }));
       navigate("/dashboard", { replace: true });
     } catch (requestError) {
-      setError(requestError.message);
+      setError(cuentaCreada
+        ? `La cuenta fue creada, pero no se pudo iniciar sesión: ${requestError.message}`
+        : requestError.message);
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <AuthLayout aside={<FeaturesAside />} maxWidth="max-w-2xl">
+    <AuthLayout aside={<FeaturesAside />} maxWidth="max-w-2xl" alignContentTop>
       <AuthHeading
         title="Crear Cuenta"
         subtitle="Completa el formulario para registrar tu taller mecánico"
       />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <FormSection title="Información Personal" icon={User}>
           <TextField
             id="nombreCompleto"
@@ -99,7 +104,6 @@ export default function Registro() {
             icon={User}
             value={values.nombreCompleto}
             onChange={(e) => handleChange({ target: { name: e.target.name, value: onlyLetters(e.target.value) } })}
-            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s'-]+"
             placeholder="Juan Pérez"
             required
           />
@@ -110,7 +114,8 @@ export default function Registro() {
             label="Teléfono"
             icon={Phone}
             value={values.telefono}
-            onChange={(e) => handleChange({ target: { name: e.target.name, value: onlyDigits(e.target.value) } })}
+            onChange={(e) => handleChange({ target: { name: e.target.name, value: onlyDigits(e.target.value).slice(0, 10) } })}
+            inputMode="numeric"
             pattern="[0-9]{10}"
             maxLength={10}
             placeholder="0412123456"
@@ -125,7 +130,6 @@ export default function Registro() {
             value={values.email}
             onChange={handleChange}
             placeholder="correo@ejemplo.com"
-            hint='Incluye un signo "@"'
             required
             wrapperClassName="md:col-span-2"
           />
@@ -172,7 +176,6 @@ export default function Registro() {
         </Checkbox>
 
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-
         <SubmitButton disabled={submitting}>
           {submitting ? "Creando cuenta..." : "Crear Cuenta"}
         </SubmitButton>
@@ -180,12 +183,10 @@ export default function Registro() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         ¿Ya tienes cuenta?{" "}
-        <Link to="/login" className="text-auth-primary hover:underline font-medium">
+        <Link to="/login" className="font-semibold text-[#2563eb] hover:text-[#123b5d] hover:underline">
           Inicia sesión aquí
         </Link>
       </p>
-
-      <BackToHomeLink />
     </AuthLayout>
   );
 }

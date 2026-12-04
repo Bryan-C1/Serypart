@@ -11,13 +11,13 @@ import { PaginationBar } from "../../components/PaginationBar";
 
 export default function VehiculosPage() {
   const {
-    searchTerm, filterEstado, setFilterEstado, showFilter, setShowFilter, viewMode, setViewMode,
+    searchTerm, filterEstado, setFilterEstado, showFilter, setShowFilter, viewMode, setViewMode, sortDirection,
     clienteId, usuarios, usuariosLoading, usuariosError, loadUsuarios,
     loading, error, loadVehiculos, loadTiposVehiculo, tiposVehiculo, tiposVehiculoLoading, tiposError, actionError,
     modal, selected, form, setForm, deleteId, setDeleteId,
     filteredVehiculos, stats, currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedVehiculos,
     openCrear, openEditar, openVer, closeModal, handleGuardar, handleEliminar, handleToggleEstado,
-    handleSearchChange, handleFilterChange, handleViewModeChange,
+    handleSearchChange, handleFilterChange, clearFilters, handleViewModeChange, handleSortToggle, handleExportarExcel,
   } = useVehiculos();
 
   return (
@@ -61,10 +61,14 @@ export default function VehiculosPage() {
           onSearchChange={handleSearchChange}
           filterEstado={filterEstado}
           onFilterChange={handleFilterChange}
+          onClearFilters={clearFilters}
           showFilter={showFilter}
           onToggleFilter={setShowFilter}
           viewMode={viewMode}
           onViewModeChange={handleViewModeChange}
+          sortDirection={sortDirection}
+          onSortToggle={handleSortToggle}
+          onExport={handleExportarExcel}
         />
 
         {loading ? (
@@ -76,7 +80,6 @@ export default function VehiculosPage() {
             onToggleEstado={handleToggleEstado}
             onVer={openVer}
             onEditar={openEditar}
-            onEliminar={setDeleteId}
           />
         ) : (
           <VehiculosTable
@@ -85,7 +88,6 @@ export default function VehiculosPage() {
             onToggleEstado={handleToggleEstado}
             onVer={openVer}
             onEditar={openEditar}
-            onEliminar={setDeleteId}
           />
         )}
 

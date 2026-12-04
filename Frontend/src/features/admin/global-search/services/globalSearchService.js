@@ -11,7 +11,6 @@ import { initialVentas } from "../../ventas/services/ventasData";
 import { initialRepuestos } from "../../repuestos/services/repuestosData";
 import { initialProveedores } from "../../proveedores/services/proveedoresData";
 import { initialCompras } from "../../compras/services/comprasData";
-import { initialMecanicos } from "../../mecanicos/services/mecanicosData";
 import { apiRequest } from "../../../../shared/services/api";
 
 const fixtureGroups = [
@@ -105,16 +104,6 @@ const fixtureGroups = [
       details: item,
     })),
   },
-  {
-    type: "mecanicos",
-    label: "Mecánico",
-    items: initialMecanicos.map((item) => ({
-      id: item.id,
-      title: `${item.nombre} ${item.apellido}`,
-      subtitle: `${item.especialidad} · ${item.email} · ${item.telefono}`,
-      details: item,
-    })),
-  },
 ];
 
 function normalize(value) {
@@ -138,20 +127,36 @@ export function searchLocalRecords(query) {
 }
 
 export async function searchAllRecords(query) {
-  const demoResults = searchLocalRecords(query);
-  let databaseResults = [];
-  let error = "";
   try {
-    databaseResults = await apiRequest(`/busqueda?q=${encodeURIComponent(query)}`);
-  } catch (requestError) {
-    error = requestError.message;
-  }
+    const databaseResults = await apiRequest(`/busqueda?q=${encodeURIComponent(query)}`);
+    if (!Array.isArray(databaseResults)) {
+      throw new Error("La API devolvió un formato inválido para la búsqueda.");
+    }
 
-  const databaseKeys = new Set(databaseResults.map((item) => `${item.type}:${normalize(item.title)}`));
-  const examplesNotInDatabase = demoResults.filter(
-    (item) => !databaseKeys.has(`${item.type}:${normalize(item.title)}`)
-  );
-  return { results: [...databaseResults, ...examplesNotInDatabase], error };
+    const term = normalize(query).trim();
+    const rankedResults = databaseResults.map((record, index) => {
+      const title = normalize(record.title);
+      const searchableText = normalize(`${record.title} ${record.subtitle || ""}`);
+      const tokens = term.split(/\s+/).filter(Boolean);
+      const score = title === term
+        ? 0
+        : title.startsWith(term)
+          ? 1
+          : title.includes(term)
+            ? 2
+            : tokens.every((token) => title.includes(token))
+              ? 3
+              : tokens.every((token) => searchableText.includes(token))
+                ? 4
+                : 5;
+      return { record, index, score };
+    });
+
+    rankedResults.sort((first, second) => first.score - second.score || first.index - second.index);
+    return { results: rankedResults.map(({ record }) => record), error: "" };
+  } catch (requestError) {
+    return { results: [], error: requestError.message };
+  }
 }
 
 export async function getSearchRecord(type, id) {

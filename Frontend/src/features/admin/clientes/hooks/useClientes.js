@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { emptyForm } from "../services/clientesData";
-import { createCliente, getClientes, updateCliente } from "../services/clientesService";
+import { createCliente, deleteCliente, getClientes, updateCliente } from "../services/clientesService";
 
-const itemsPerPage = 10;
+const itemsPerPage = 5;
 
 export function useClientes() {
   const [clientes, setClientes] = useState([]);
@@ -11,7 +11,7 @@ export function useClientes() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState("nombre-asc");
+  const [sortDirection, setSortDirection] = useState("asc");
   const [currentPage, setCurrentPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -41,29 +41,15 @@ export function useClientes() {
   const filteredClientes = clientes.filter((c) => {
     const matchSearch =
       c.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      c.cedula.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchEstado = filterEstado === "anulados"
-      ? c.estado === "anulado"
-      : filterEstado === "todos"
-        ? c.estado !== "anulado"
-        : c.estado === filterEstado;
+      c.apellido.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      c.numeroDocumento.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchEstado = filterEstado === "todos" || c.estado === filterEstado;
     return matchSearch && matchEstado;
   });
 
   const sortedClientes = [...filteredClientes].sort((a, b) => {
-    switch (sortBy) {
-      case "nombre-asc":
-        return a.nombre.localeCompare(b.nombre);
-      case "nombre-desc":
-        return b.nombre.localeCompare(a.nombre);
-      case "vehiculos-asc":
-        return a.vehiculos - b.vehiculos;
-      case "vehiculos-desc":
-        return b.vehiculos - a.vehiculos;
-      default:
-        return 0;
-    }
+    const comparison = a.nombre.localeCompare(b.nombre);
+    return sortDirection === "asc" ? comparison : -comparison;
   });
 
   const totalPages = Math.ceil(sortedClientes.length / itemsPerPage);
@@ -81,15 +67,86 @@ export function useClientes() {
     setCurrentPage(1);
   };
 
-  const handleSortChange = (value) => {
-    setSortBy(value);
+  const handleSortToggle = () => {
+    setSortDirection((current) => current === "asc" ? "desc" : "asc");
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
     handleFilterChange("todos");
     handleSearchChange("");
-    setSortBy("nombre-asc");
+    setSortDirection("asc");
+  };
+
+  const handleExportarExcel = async () => {
+    setError("");
+    try {
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Clientes", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
+      worksheet.columns = [
+        { header: "Nombre", key: "nombre", width: 22 },
+        { header: "Apellido", key: "apellido", width: 22 },
+        { header: "Tipo de documento", key: "tipoDocumento", width: 20 },
+        { header: "Número de documento", key: "numeroDocumento", width: 22 },
+        { header: "Teléfono", key: "telefono", width: 18 },
+        { header: "Dirección", key: "direccion", width: 32 },
+        { header: "Municipio", key: "municipio", width: 22 },
+        { header: "Departamento", key: "departamento", width: 22 },
+        { header: "Correo electrónico", key: "email", width: 30 },
+        { header: "Fecha de registro", key: "fechaRegistro", width: 20 },
+        { header: "Última visita", key: "ultimaVisita", width: 18 },
+        { header: "Vehículos", key: "vehiculos", width: 14 },
+        { header: "Estado", key: "estado", width: 16 },
+      ];
+      worksheet.addRows(sortedClientes.map((cliente) => ({
+        nombre: cliente.nombre,
+        apellido: cliente.apellido,
+        tipoDocumento: cliente.tipoDocumento,
+        numeroDocumento: cliente.numeroDocumento,
+        telefono: cliente.telefono,
+        direccion: cliente.direccion,
+        municipio: cliente.municipio,
+        departamento: cliente.departamento,
+        email: cliente.email,
+        fechaRegistro: cliente.fechaRegistro,
+        ultimaVisita: cliente.ultimaVisita,
+        vehiculos: cliente.vehiculos,
+        estado: cliente.estado === "anulado" ? "Anulado" : cliente.estado === "activo" ? "Activo" : "Inactivo",
+      })));
+
+      worksheet.eachRow({ includeEmpty: true }, (row) => {
+        row.eachCell({ includeEmpty: true }, (cell) => {
+          cell.alignment = { horizontal: "left", vertical: "middle" };
+        });
+      });
+      const header = worksheet.getRow(1);
+      header.height = 24;
+      header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      header.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF334155" },
+      };
+      worksheet.autoFilter = { from: "A1", to: `M${worksheet.rowCount}` };
+
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "clientes.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (exportError) {
+      setError(`No se pudo exportar el archivo de clientes: ${exportError.message}`);
+    }
   };
 
   const stats = {
@@ -128,6 +185,7 @@ export function useClientes() {
   };
 
   const handleEditar = (cliente) => {
+    setError("");
     setSelectedCliente(cliente);
     setFormData({
       ...emptyForm,
@@ -137,6 +195,8 @@ export function useClientes() {
       apellido: cliente.apellido || "",
       telefono: cliente.telefono || "",
       direccion: cliente.direccion || "",
+      municipio: cliente.municipio || "",
+      departamento: cliente.departamento || "",
       estado: cliente.estado,
       email: cliente.email || "",
       fechaRegistro: cliente.fechaRegistro || "",
@@ -157,6 +217,16 @@ export function useClientes() {
       !formData.apellido.trim() ||
       (formData.telefono && !/^\d+$/.test(formData.telefono))
     ) return;
+    const numeroDocumento = formData.numeroDocumento.trim();
+    const numeroDocumentoActual = String(selectedCliente.numeroDocumento || "").trim();
+    const documentoDuplicado = numeroDocumento !== numeroDocumentoActual && clientes.some((cliente) =>
+      cliente.id !== selectedCliente.id &&
+      String(cliente.numeroDocumento || "").trim() === numeroDocumento
+    );
+    if (documentoDuplicado) {
+      setError("Ya existe otro cliente con ese número de documento.");
+      return;
+    }
     setError("");
     try {
       const cliente = await updateCliente(selectedCliente.id, formData);
@@ -171,6 +241,7 @@ export function useClientes() {
   };
 
   const handleEliminar = (cliente) => {
+    setError("");
     setSelectedCliente(cliente);
     setShowDeleteModal(true);
   };
@@ -179,12 +250,11 @@ export function useClientes() {
     if (!selectedCliente) return;
     setError("");
     try {
-      const actualizado = await updateCliente(selectedCliente.id, { ...selectedCliente, estado: "anulado" });
-      setClientes((current) => current.map((item) => item.id === actualizado.id
-        ? { ...item, ...actualizado, vehiculos: item.vehiculos, ultimaVisita: item.ultimaVisita }
-        : item));
-      setSelectedCliente(actualizado);
+      await deleteCliente(selectedCliente.id);
+      setClientes((current) => current.filter((item) => item.id !== selectedCliente.id));
+      setCurrentPage((page) => Math.min(page, Math.max(1, Math.ceil((sortedClientes.length - 1) / itemsPerPage))));
       setShowDeleteModal(false);
+      setSelectedCliente(null);
     } catch (requestError) {
       setError(requestError.message);
     }
@@ -199,10 +269,6 @@ export function useClientes() {
         setClientes((current) => current.map((item) => item.id === updated.id
           ? { ...item, ...updated, vehiculos: item.vehiculos, ultimaVisita: item.ultimaVisita }
           : item));
-        if (filterEstado === "anulados") {
-          setFilterEstado("todos");
-          setCurrentPage(1);
-        }
         return;
       }
       const updated = await updateCliente(cliente.id, {
@@ -226,12 +292,12 @@ export function useClientes() {
   };
 
   return {
-    searchTerm, filterEstado, showFilters, setShowFilters, sortBy, loading, error, loadClientes,
+    searchTerm, filterEstado, showFilters, setShowFilters, sortDirection, loading, error, loadClientes,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedClientes, paginatedClientes, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedCliente, formData, setFormData,
-    handleSearchChange, handleFilterChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterChange, handleSortToggle, clearFilters, handleExportarExcel,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
     handleToggleEstado, closeAll,

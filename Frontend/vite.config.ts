@@ -25,10 +25,14 @@ export default defineConfig({
     tailwindcss(),
   ],
   resolve: {
+    dedupe: ['react', 'react-dom'],
     alias: {
       // Alias @ to the src directory
       '@': path.resolve(__dirname, './src'),
     },
+  },
+  optimizeDeps: {
+    include: ['exceljs'],
   },
 
   // File types to support raw imports. Never add .css, .tsx, or .ts files to this.

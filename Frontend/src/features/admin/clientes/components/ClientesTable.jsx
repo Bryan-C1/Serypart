@@ -1,21 +1,32 @@
-import { MapPin, Phone, Eye, Edit, Ban } from "lucide-react";
+import { MapPin, Phone, Eye, Edit, Trash2 } from "lucide-react";
 import { activeInactiveStatusOptions, annulledStatusOption, EntityStatusSelect } from "../../components/EntityStatusSelect";
 
 export function ClientesTable({ clientes, onToggleEstado, onVerDetalles, onVerVehiculos, onEditar, onEliminar }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full">
+      <table className="w-full min-w-[1100px] table-fixed">
+        <colgroup>
+          <col className="w-[12%]" />
+          <col className="w-[14%]" />
+          <col className="w-[9%]" />
+          <col className="w-[9%]" />
+          <col className="w-[12%]" />
+          <col className="w-[16%]" />
+          <col className="w-[10%]" />
+          <col className="w-[9%]" />
+          <col className="w-[9%]" />
+        </colgroup>
         <thead className="border-b border-border">
-          <tr className="text-left">
-            <th className="pb-3 font-medium">Nombre</th>
-            <th className="pb-3 font-medium">Apellido</th>
-            <th className="pb-3 pl-3 font-medium">Tipo de documento</th>
-            <th className="pb-3 font-medium">Número de documento</th>
-            <th className="pb-3 font-medium">Teléfono</th>
-            <th className="pb-3 font-medium">Dirección</th>
-            <th className="pb-3 font-medium">Estado</th>
-            <th className="pb-3 font-medium">Vehículos</th>
-            <th className="-translate-x-8 pb-3 text-right font-medium">Acciones</th>
+          <tr>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Tipo de documento</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Número de documento</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Nombre</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Apellido</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Teléfono</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Dirección</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Estado</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Vehículos</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Acciones</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-border">
@@ -26,24 +37,33 @@ export function ClientesTable({ clientes, onToggleEstado, onVerDetalles, onVerVe
           ) : (
             clientes.map((cliente) => (
               <tr key={cliente.id} onClick={() => onVerDetalles(cliente)} className="cursor-pointer hover:bg-accent/50 transition-colors">
-                <td className="py-4 font-medium">{cliente.nombre}</td>
-                <td className="py-4">{cliente.apellido}</td>
-                <td className="py-4 pl-3">{cliente.tipoDocumento}</td>
-                <td className="py-4">{cliente.numeroDocumento}</td>
-                <td className="py-4">
-                  <div className="flex items-center gap-2">
+                <td className="px-2 py-4 text-center">{cliente.tipoDocumento}</td>
+                <td className="px-2 py-4 text-center">{cliente.numeroDocumento}</td>
+                <td className="px-2 py-4 text-center capitalize">{cliente.nombre}</td>
+                <td className="px-2 py-4 text-center capitalize">{cliente.apellido}</td>
+                <td className="px-2 py-4 text-center">
+                  <div className="flex items-center justify-center gap-2">
                     <Phone className="w-4 h-4 text-muted-foreground" />
                     <span>{cliente.telefono}</span>
                   </div>
                 </td>
-                <td className="py-4">
-                  <div className="flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-muted-foreground" />
-                    <span>{cliente.direccion}</span>
+                <td className="px-2 py-4 text-center">
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="flex items-center justify-center gap-1">
+                      <MapPin className="w-3 h-3 shrink-0 text-muted-foreground" />
+                      <span className="capitalize">{cliente.direccion}</span>
+                    </div>
+                    {(cliente.municipio || cliente.departamento) && (
+                      <span className="text-xs text-muted-foreground capitalize">
+                        {cliente.municipio && cliente.departamento
+                          ? `${cliente.municipio} - ${cliente.departamento}`
+                          : cliente.municipio || cliente.departamento}
+                      </span>
+                    )}
                   </div>
                 </td>
-                <td className="py-4">
-                  <div onClick={(event) => event.stopPropagation()}>
+                <td className="px-2 py-4 text-center">
+                  <div className="flex justify-center" onClick={(event) => event.stopPropagation()}>
                     <EntityStatusSelect
                       value={cliente.estado}
                       options={cliente.estado === "anulado"
@@ -54,7 +74,7 @@ export function ClientesTable({ clientes, onToggleEstado, onVerDetalles, onVerVe
                     />
                   </div>
                 </td>
-                <td className="py-4" onClick={(event) => event.stopPropagation()}>
+                <td className="px-2 py-4 text-center" onClick={(event) => event.stopPropagation()}>
                   <button
                     type="button"
                     onClick={() => onVerVehiculos(cliente)}
@@ -64,17 +84,23 @@ export function ClientesTable({ clientes, onToggleEstado, onVerDetalles, onVerVe
                     {cliente.vehiculos} vehículo{cliente.vehiculos !== 1 ? "s" : ""}
                   </button>
                 </td>
-                <td className="py-4">
-                  <div className="flex items-center justify-end gap-2" onClick={(event) => event.stopPropagation()}>
+                <td className="px-2 py-4 text-center">
+                  <div className="flex items-center justify-center gap-2" onClick={(event) => event.stopPropagation()}>
                     <button onClick={() => onVerDetalles(cliente)} className="p-2 hover:bg-accent rounded-lg transition-colors" title="Ver detalles">
                       <Eye className="w-4 h-4" />
                     </button>
                     <button onClick={() => onEditar(cliente)} className="p-2 hover:bg-accent rounded-lg transition-colors" title="Editar">
                       <Edit className="w-4 h-4" />
                     </button>
-                    {cliente.estado !== "anulado" && <button onClick={() => onEliminar(cliente)} className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors" title="Anular">
-                      <Ban className="w-4 h-4" />
-                    </button>}
+                    <button
+                      type="button"
+                      onClick={() => onEliminar(cliente)}
+                      className="rounded-lg p-2 text-destructive transition-colors hover:bg-destructive/10"
+                      title="Eliminar cliente"
+                      aria-label="Eliminar cliente"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
                   </div>
                 </td>
               </tr>
