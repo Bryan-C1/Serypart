@@ -16,12 +16,12 @@ export default function MecanicosPage() {
   const [actividadMecanico, setActividadMecanico] = useState(null);
   const {
     searchTerm, filterEstado, filterEspecialidad, showFilters, setShowFilters, sortBy,
-    loading, saving, error, formError, loadMecanicos,
+    loading, saving, error, exportError, formError, loadMecanicos,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     mecanicos, sortedMecanicos, paginatedMecanicos, stats,
     showModal, showDetailModal, showEditModal, showAnularModal,
     selectedMecanico, formData, setFormData,
-    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters, handleExportarExcel,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleAnular, handleConfirmarAnular,
     handleToggleEstado, closeAll,
@@ -62,7 +62,10 @@ export default function MecanicosPage() {
           filterEspecialidad={filterEspecialidad}
           onFilterEspecialidadChange={handleFilterEspecialidadChange}
           onClearFilters={clearFilters}
+          onExport={handleExportarExcel}
         />
+
+        {exportError && <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{exportError}</div>}
 
         {loading
           ? <div role="status" className="py-10 text-center text-muted-foreground">Cargando mecánicos...</div>
@@ -97,16 +100,15 @@ export default function MecanicosPage() {
         <ModalWrapper title="Detalles del Mecánico" onClose={closeAll}>
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-4">
-              <DetailField label="Nombre" value={selectedMecanico.nombre} />
+              <DetailField label="Nombre" value={selectedMecanico.nombre} valueClassName="capitalize" />
               <DetailField label="Tipo de documento" value={selectedMecanico.tipoDocumento} />
               <DetailField label="Número de documento" value={selectedMecanico.numeroDocumento} />
-              <DetailField label="Apellido" value={selectedMecanico.apellido} />
+              <DetailField label="Apellido" value={selectedMecanico.apellido} valueClassName="capitalize" />
               <DetailField label="Dirección" value={selectedMecanico.direccion || "—"} />
               <DetailField label="Email" value={selectedMecanico.email} />
               <DetailField label="Teléfono" value={selectedMecanico.telefono} />
-              <DetailField label="Departamento" value={selectedMecanico.departamento || "Antioquia"} />
-              <DetailField label="Ciudad" value={selectedMecanico.ciudad || "Medellín"} />
-              <DetailField label="Región" value={selectedMecanico.regionAntioquia || "—"} />
+              <DetailField label="Municipio" value={selectedMecanico.ciudad || "—"} />
+              <DetailField label="Departamento" value={selectedMecanico.departamento || "—"} />
               <DetailField label="Especialidad" value={selectedMecanico.especialidad} />
               <DetailField label="Estado" value={estadoConfig[selectedMecanico.estado].label} />
             </div>
@@ -134,7 +136,7 @@ export default function MecanicosPage() {
             <Ban className="w-8 h-8 text-destructive shrink-0" />
             <div>
               <p className="font-medium">¿Estás seguro de anular este mecánico?</p>
-              <p className="text-sm text-muted-foreground mt-1"><strong>{selectedMecanico.nombre}</strong> se conservará con estado anulado.</p>
+              <p className="text-sm text-muted-foreground mt-1"><strong className="capitalize">{selectedMecanico.nombre}</strong> se conservará con estado anulado.</p>
             </div>
           </div>
           {formError && <div role="alert" className="mt-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{formError}</div>}

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { onlyDigits, onlyLetters } from "../../../../shared/utils/inputValidation";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
-import { getColombiaMunicipalities } from "../services/colombiaLocations";
+import { getColombiaMunicipalities } from "../../../../shared/services/colombiaLocations";
 
 export function FormCliente({ formData, setFormData }) {
   const [municipalities, setMunicipalities] = useState([]);

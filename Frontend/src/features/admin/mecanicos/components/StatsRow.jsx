@@ -3,8 +3,8 @@ import { Wrench, UserCheck, UserX } from "lucide-react";
 export function StatsRow({ stats }) {
   const items = [
     { label: "Total Mecánicos", value: stats.total, icon: Wrench, color: "bg-blue-500" },
-    { label: "Activos", value: stats.activos, icon: UserCheck, color: "bg-success" },
-    { label: "No Disponibles", value: stats.inactivos, icon: UserX, color: "bg-muted-foreground" },
+    { label: "Mecánicos Activos", value: stats.activos, icon: UserCheck, color: "bg-success" },
+    { label: "Mecánicos Inactivos", value: stats.inactivos, icon: UserX, color: "bg-muted-foreground" },
   ];
 
   return (
