@@ -14,6 +14,9 @@ const emptyForm = {
   telefono: "",
   estado: "activo",
   id_rol: "",
+  departamento: "",
+  municipio: "",
+  barrio: "",
 };
 
 export function useUsuarios() {
@@ -50,19 +53,26 @@ export function useUsuarios() {
     loadUsuarios();
   }, [loadUsuarios]);
 
-  const filteredUsuarios = usuarios.filter((u) => {
-    const term = searchTerm.toLowerCase();
-    const matchSearch =
-      `${u.nombre} ${u.apellido}`.toLowerCase().includes(term) ||
-      (u.email || "").toLowerCase().includes(term) ||
-      (u.numero_documento || "").includes(searchTerm);
-    const matchEstado = filterEstado === "anulados"
-      ? u.estado === "anulado"
-      : filterEstado === "todos"
-        ? u.estado !== "anulado"
-        : u.estado === filterEstado;
-    return matchSearch && matchEstado;
-  });
+const filteredUsuarios = usuarios.filter((u) => {
+  const term = String(searchTerm ?? "").trim().toLowerCase();
+  const nombre = `${u.nombre ?? ""} ${u.apellido ?? ""}`.toLowerCase();
+  const email = String(u.email ?? "").toLowerCase();
+  const documento =
+    `${u.tipo_documento ?? ""} ${u.numero_documento ?? ""}`.toLowerCase();
+
+  const matchSearch =
+    nombre.includes(term) ||
+    email.includes(term) ||
+    documento.includes(term);
+
+  const matchEstado = filterEstado === "anulados"
+    ? u.estado === "anulado"
+    : filterEstado === "todos"
+      ? u.estado !== "anulado"
+      : u.estado === filterEstado;
+
+  return matchSearch && matchEstado;
+});
 
   const sortedUsuarios = [...filteredUsuarios].sort((a, b) => {
     const nombreA = `${a.nombre} ${a.apellido}`;
@@ -132,7 +142,17 @@ export function useUsuarios() {
     }
     setError("");
     try {
-      await createUsuario(formData);
+      const { departamento, municipio, barrio, ...usuarioData } = formData;
+
+      await createUsuario({
+        ...usuarioData,
+        direccion: [
+          usuarioData.direccion,
+          barrio,
+          municipio,
+          departamento,
+        ].filter(Boolean).join(", "),
+      });
       await loadUsuarios();
       setShowModal(false);
     } catch (requestError) {
