@@ -1,10 +1,13 @@
 const pool = require('../config/db');
+const { getEmailValidation } = require('./mecanicos-email-validation');
 
 const TABLE = 'mecanicos';
 const PK = 'id_mecanico';
 const MECHANIC_FIELDS = `m.${PK}, m.id_usuario, m.especialidad, m.turno,
+                         m.departamento, m.ciudad, m.region_antioquia,
                          u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
-                         u.direccion, u.municipio, u.departamento, u.email, u.telefono, u.estado`;
+                         u.direccion, u.municipio, u.departamento AS departamento_usuario,
+                         u.email, u.telefono, u.estado`;
 
 async function ensureLocationColumns(connection = pool) {
   for (const column of ['municipio', 'departamento']) {
@@ -23,16 +26,41 @@ function validationError(message) {
 
 function validate(data) {
   const nombre = String(data.nombre || '').trim();
-  const email = String(data.email || '').trim();
+  const apellido = String(data.apellido || '').trim();
+  const email = String(data.email ?? '');
+  const telefono = String(data.telefono || '').trim();
+  const direccion = String(data.direccion || '').trim();
+  const tipoDocumento = String(data.tipo_documento || '').trim();
+  const numeroDocumento = String(data.numero_documento || '').trim();
   if (!nombre) throw validationError('El nombre del mecánico es obligatorio.');
-  if (nombre.length > 30 || String(data.apellido || '').length > 30) {
+  if (!apellido) throw validationError('El apellido del mecánico es obligatorio.');
+  if (nombre.length < 2 || nombre.length > 30 || apellido.length < 2 || apellido.length > 30) {
     throw validationError('El nombre y apellido deben tener máximo 30 caracteres.');
   }
-  if (email.length > 50 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw validationError('Ingresa un correo electrónico válido de máximo 50 caracteres.');
+  const emailValidation = getEmailValidation(email);
+  if (!emailValidation.valid) {
+    throw validationError(emailValidation.message);
   }
-  if (String(data.telefono || '').length > 20 || String(data.direccion || '').length > 255) {
-    throw validationError('El teléfono o la dirección exceden el máximo permitido.');
+  if (!/^[0-9]{7,10}$/.test(telefono)) {
+    throw validationError('El teléfono debe contener entre 7 y 10 dígitos.');
+  }
+  if (direccion.length < 5 || direccion.length > 255) {
+    throw validationError('La dirección debe tener entre 5 y 255 caracteres.');
+  }
+  if (!['CC', 'CE', 'NIT', 'Pasaporte'].includes(tipoDocumento)) {
+    throw validationError('El tipo de documento no es válido.');
+  }
+  if (tipoDocumento === 'CC' && !/^[0-9]{3,10}$/.test(numeroDocumento)) {
+    throw validationError('La cédula de ciudadanía debe contener entre 3 y 10 dígitos.');
+  }
+  if (tipoDocumento === 'CE' && !/^[0-9]{4,7}$/.test(numeroDocumento)) {
+    throw validationError('La cédula de extranjería debe contener entre 4 y 7 dígitos.');
+  }
+  if (tipoDocumento === 'NIT' && !/^(?:[0-9]{9}|[0-9]{10}|[0-9]{9}-[0-9]|[0-9]{10}-[0-9]|[0-9]{3}\.[0-9]{3}\.[0-9]{3}(?:-[0-9])?)$/.test(numeroDocumento)) {
+    throw validationError('El NIT debe tener 9 o 10 dígitos, con opcional dígito de verificación.');
+  }
+  if (tipoDocumento === 'Pasaporte' && !/^[A-Za-z0-9]{6,9}$/.test(numeroDocumento)) {
+    throw validationError('El pasaporte debe contener entre 6 y 9 caracteres alfanuméricos.');
   }
   const estados = ['activo', 'inactivo', 'vacaciones', 'anulado'];
   if (data.estado && !estados.includes(data.estado)) {
@@ -45,11 +73,7 @@ function validate(data) {
 
 function normalizeDocument(value) {
   if (value == null || value === '') return null;
-  const document = Number(value);
-  if (!Number.isSafeInteger(document) || document < 0 || document > 2147483647) {
-    throw validationError('El número de documento no es válido.');
-  }
-  return document;
+  return String(value).trim();
 }
 
 function handleDuplicate(error) {
@@ -113,8 +137,8 @@ async function create(data) {
        VALUES (?, ?, ?, ?, CURDATE(), ?, NULL, ?, 'activo', ?, ?, ?, ?)`,
       [
         String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
-        data.tipo_documento || 'V', String(data.email).trim(),
-        data.telefono || '', idRol, data.direccion || '', data.municipio || null, data.departamento || null,
+        data.tipo_documento || 'CC', String(data.email).trim(),
+        data.telefono || '', idRol, data.direccion || '', data.municipio || data.ciudad || null, data.departamento || null,
       ]
     );
     const userId = userResult.insertId;
@@ -122,9 +146,16 @@ async function create(data) {
       `SELECT COALESCE(MAX(${PK}), 0) + 1 AS next_id FROM ${TABLE}`
     );
     const mechanicId = mechanicIds[0].next_id;
+    const departamento = String(data.departamento || 'Antioquia').trim();
     await connection.query(
-      `INSERT INTO ${TABLE} (${PK}, id_usuario, especialidad, turno) VALUES (?, ?, ?, ?)`,
-      [mechanicId, userId, data.especialidad || 'General', data.turno || 'Completo']
+      `INSERT INTO ${TABLE}
+        (${PK}, id_usuario, especialidad, turno, departamento, ciudad, region_antioquia)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
+        mechanicId, userId, data.especialidad || 'General', data.turno || 'Completo',
+        departamento, String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
+        departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
+      ]
     );
     await connection.commit();
     return getById(mechanicId);
@@ -158,15 +189,22 @@ async function update(id, data) {
     ];
     const userValues = [
       String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
-      data.tipo_documento || 'V', String(data.email).trim(), data.telefono || '',
-      data.estado || 'activo', data.direccion || '', data.municipio || null, data.departamento || null,
+      data.tipo_documento || 'CC', String(data.email).trim(), data.telefono || '',
+      data.estado || 'activo', data.direccion || '', data.municipio || data.ciudad || null, data.departamento || null,
     ];
     await connection.query(
       `UPDATE usuarios SET ${userFields.join(', ')} WHERE id_usuario = ?`,
       [...userValues, userId]
     );
-    const mechanicFields = ['especialidad = ?', 'turno = ?'];
-    const mechanicValues = [data.especialidad || 'General', data.turno || 'Completo'];
+    const departamento = String(data.departamento || 'Antioquia').trim();
+    const mechanicFields = [
+      'especialidad = ?', 'turno = ?', 'departamento = ?', 'ciudad = ?', 'region_antioquia = ?',
+    ];
+    const mechanicValues = [
+      data.especialidad || 'General', data.turno || 'Completo', departamento,
+      String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
+      departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
+    ];
     await connection.query(
       `UPDATE ${TABLE} SET ${mechanicFields.join(', ')} WHERE ${PK} = ?`,
       [...mechanicValues, id]
@@ -178,6 +216,25 @@ async function update(id, data) {
   } finally {
     connection.release();
   }
+  return getById(id);
+}
+
+async function updateStatus(id, estado) {
+  const allowedStatuses = ['activo', 'inactivo', 'vacaciones', 'anulado'];
+  if (!allowedStatuses.includes(estado)) {
+    throw validationError('El estado del mecánico no es válido.');
+  }
+
+  const [mechanics] = await pool.query(
+    `SELECT id_usuario FROM ${TABLE} WHERE ${PK} = ?`,
+    [id]
+  );
+  if (mechanics.length === 0) return null;
+
+  await pool.query(
+    'UPDATE usuarios SET estado = ? WHERE id_usuario = ?',
+    [estado, mechanics[0].id_usuario]
+  );
   return getById(id);
 }
 
@@ -194,31 +251,29 @@ async function remove(id) {
       return false;
     }
     const userId = mechanics[0].id_usuario;
-    const [appointments] = await connection.query(
-      'SELECT id_agendamiento FROM agendamiento WHERE id_mecanico = ? LIMIT 1',
-      [id]
-    );
-    if (appointments.length > 0) {
-      const error = new Error('No se puede eliminar un mecánico que está asignado a una cita.');
-      error.status = 409;
-      throw error;
-    }
-    const [activity] = await connection.query(
-      `SELECT id_asistencia AS id FROM asistencias_mecanicos WHERE id_mecanico = ?
+    const [associations] = await connection.query(
+      `SELECT id FROM (
+         SELECT id_agendamiento AS id FROM agendamiento WHERE id_mecanico = ?
        UNION ALL
-       SELECT id_trabajo AS id FROM trabajos_mecanicos WHERE id_mecanico = ?
+         SELECT id_asistencia AS id FROM asistencias_mecanicos WHERE id_mecanico = ?
+       UNION ALL
+         SELECT id_trabajo AS id FROM trabajos_mecanicos WHERE id_mecanico = ?
+       ) AS mechanic_associations
        LIMIT 1`,
-      [id, id]
+      [id, id, id]
     );
-    if (activity.length > 0) {
-      const error = new Error('No se puede eliminar un mecánico que tiene asistencias o trabajos registrados.');
-      error.status = 409;
-      throw error;
+    if (associations.length > 0) {
+      await connection.query(
+        "UPDATE usuarios SET estado = 'anulado' WHERE id_usuario = ?",
+        [userId]
+      );
+      await connection.commit();
+      return { action: 'annulled' };
     }
     await connection.query(`DELETE FROM ${TABLE} WHERE ${PK} = ?`, [id]);
     await connection.query("UPDATE usuarios SET estado = 'inactivo' WHERE id_usuario = ?", [userId]);
     await connection.commit();
-    return true;
+    return { action: 'deleted' };
   } catch (error) {
     await connection.rollback();
     throw error;
@@ -227,4 +282,4 @@ async function remove(id) {
   }
 }
 
-module.exports = { getAll, getById, create, update, remove };
+module.exports = { getAll, getById, create, update, updateStatus, remove };

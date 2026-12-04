@@ -54,6 +54,15 @@ se puede capturar la duración en minutos u horas. La duración de cada cita se
 calcula sumando los minutos de sus servicios.
 Aplica `migrations/016_notificaciones.sql` para guardar notificaciones
 automáticas de nuevas citas, ventas, repuestos, proveedores y compras.
+Aplica `migrations/017_clientes_auto_increment.sql` para que la clave primaria
+de `clientes` se genere automáticamente al registrar clientes independientes;
+la migración conserva y actualiza las referencias del ID legado `0`.
+Aplica `migrations/018_mecanicos_ubicacion.sql` para guardar el departamento,
+la ciudad y la región de Antioquia de cada mecánico.
+El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
+El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
+con servicios asociada a un mecánico y a un día con asistencia, suma sus subtotales
+de servicios (sin repuestos) y no requiere crear tablas ni ejecutar una migración nueva.
 
 ## 2. Ejecutar
 

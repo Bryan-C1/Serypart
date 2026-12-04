@@ -3,7 +3,8 @@ import { apiRequest } from "../../../../shared/services/api";
 let mecanicosCache = [];
 
 function fromApi(mecanico) {
-  const tipoDocumento = mecanico.tipo_documento || "V";
+  const rawTipoDocumento = mecanico.tipo_documento || "CC";
+  const tipoDocumento = rawTipoDocumento === "V" ? "CC" : rawTipoDocumento;
   const numeroDocumento = mecanico.numero_documento || "";
   return {
     id: Number(mecanico.id_mecanico ?? mecanico.id),
@@ -13,10 +14,12 @@ function fromApi(mecanico) {
     numeroDocumento,
     cedula: numeroDocumento ? `${tipoDocumento}-${numeroDocumento}` : "",
     direccion: mecanico.direccion || "",
-    ciudad: mecanico.municipio || "",
-    departamento: mecanico.departamento || "",
+    ciudad: mecanico.ciudad || mecanico.municipio || "Medellín",
+    departamento: mecanico.departamento || mecanico.departamento_usuario || "Antioquia",
     email: mecanico.email || "",
     telefono: mecanico.telefono || "",
+    regionAntioquia: mecanico.region_antioquia
+      || (mecanico.departamento === "Antioquia" ? "Valle de Aburrá" : ""),
     especialidad: mecanico.especialidad || "General",
     estado: mecanico.estado || "activo",
     notas: mecanico.notas || "",
@@ -34,6 +37,8 @@ function toApi(mecanico) {
     departamento: mecanico.departamento,
     email: mecanico.email,
     telefono: mecanico.telefono,
+    ciudad: mecanico.ciudad,
+    region_antioquia: mecanico.regionAntioquia,
     especialidad: mecanico.especialidad,
     estado: mecanico.estado,
     notas: mecanico.notas,
@@ -75,9 +80,28 @@ export async function updateMecanico(id, mecanico) {
   return updated;
 }
 
+export async function updateMecanicoEstado(id, estado) {
+  const updated = fromApi(await apiRequest(`/mecanicos/${id}/estado`, {
+    method: "PATCH",
+    body: { estado },
+  }));
+  mecanicosCache = mecanicosCache.map((item) => item.id === Number(id) ? updated : item);
+  return updated;
+}
+
 export async function deleteMecanico(id) {
-  await apiRequest(`/mecanicos/${id}`, { method: "DELETE" });
-  mecanicosCache = mecanicosCache.filter((item) => item.id !== Number(id));
+  const result = await apiRequest(`/mecanicos/${id}`, { method: "DELETE" });
+  if (result?.action === "deleted") {
+    mecanicosCache = mecanicosCache.filter((item) => item.id !== Number(id));
+    return result.action;
+  }
+  if (result?.action === "annulled") {
+    mecanicosCache = mecanicosCache.map((item) => (
+      item.id === Number(id) ? { ...item, estado: "anulado" } : item
+    ));
+    return result.action;
+  }
+  throw new Error("La API devolvió un resultado inválido al eliminar el mecánico.");
 }
 
 export function getMecanicoNombre(id) {
