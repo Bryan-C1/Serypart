@@ -1,14 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createMecanico, getMecanicos, updateMecanico } from "../services/mecanicosService";
 import { emptyForm } from "../services/mecanicosData";
+import { exportMecanicosToExcel } from "../services/mecanicosExport";
 
-const itemsPerPage = 10;
+const itemsPerPage = 5;
 
 export function useMecanicos() {
   const [mecanicos, setMecanicos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [exportError, setExportError] = useState("");
   const [formError, setFormError] = useState("");
   const savingRef = useRef(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -118,6 +120,17 @@ export function useMecanicos() {
     setSortBy("nombre-asc");
   };
 
+  const handleExportarExcel = async () => {
+    setExportError("");
+    try {
+      await exportMecanicosToExcel(sortedMecanicos);
+    } catch (exportFailure) {
+      setExportError(exportFailure instanceof Error
+        ? `No se pudo exportar el archivo de mecánicos: ${exportFailure.message}`
+        : "No se pudo exportar el archivo de mecánicos.");
+    }
+  };
+
   const stats = {
     total: mecanicos.length,
     activos: mecanicos.filter((m) => m.estado === "activo").length,
@@ -127,6 +140,14 @@ export function useMecanicos() {
   const handleNuevo = () => { setFormError(""); setFormData(emptyForm); setShowModal(true); };
 
   const handleGuardarNuevo = async () => {
+    if (!/^\d{1,10}$/.test(formData.numeroDocumento)) {
+      setFormError("El número de documento debe tener entre 1 y 10 dígitos.");
+      return;
+    }
+    if (formData.telefono && !/^\d{1,10}$/.test(formData.telefono)) {
+      setFormError("El teléfono debe tener máximo 10 dígitos.");
+      return;
+    }
     if (!formData.nombre.trim()) return;
     const created = await runMutation(() => createMecanico(formData));
     if (!created) return;
@@ -146,6 +167,15 @@ export function useMecanicos() {
 
   const handleGuardarEdicion = async () => {
     if (!selectedMecanico || !formData.nombre.trim()) return;
+    if (!/^\d{1,10}$/.test(formData.numeroDocumento)) {
+      setFormError("El número de documento debe tener entre 1 y 10 dígitos.");
+      return;
+    }
+    const telefonoOriginal = String(selectedMecanico.telefono || "");
+    if (formData.telefono !== telefonoOriginal && formData.telefono && !/^\d{1,10}$/.test(formData.telefono)) {
+      setFormError("El teléfono debe tener máximo 10 dígitos.");
+      return;
+    }
     const data = { ...formData, estado: selectedMecanico.estado === "anulado" ? "anulado" : formData.estado };
     const updated = await runMutation(() => updateMecanico(selectedMecanico.id, data));
     if (!updated) return;
@@ -193,12 +223,12 @@ export function useMecanicos() {
 
   return {
     searchTerm, filterEstado, filterEspecialidad, showFilters, setShowFilters, sortBy,
-    loading, saving, error, formError, loadMecanicos,
+    loading, saving, error, exportError, formError, loadMecanicos,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     mecanicos, sortedMecanicos, paginatedMecanicos, stats,
     showModal, showDetailModal, showEditModal, showAnularModal,
     selectedMecanico, formData, setFormData,
-    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters, handleExportarExcel,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleAnular, handleConfirmarAnular,
     handleToggleEstado, handleReactivar, closeAll,
