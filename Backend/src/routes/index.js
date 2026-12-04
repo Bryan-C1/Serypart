@@ -22,6 +22,7 @@ const usuariosRoutes = require('./usuarios.routes');
 const vehiculosRoutes = require('./vehiculos.routes');
 const ventasRoutes = require('./ventas.routes');
 const clientesRoutes = require('./clientes.routes');
+const notificacionesRoutes = require('./notificaciones.routes');
 const searchRoutes = require('./search.routes');
 const vehicleCatalogRoutes = require('./vehicle-catalog.routes');
 
@@ -50,6 +51,7 @@ router.use('/usuarios', usuariosRoutes);
 router.use('/vehiculos', vehiculosRoutes);
 router.use('/ventas', ventasRoutes);
 router.use('/clientes', clientesRoutes);
+router.use('/notificaciones', notificacionesRoutes);
 router.use('/busqueda', searchRoutes);
 router.use('/catalogo-vehiculos', vehicleCatalogRoutes);
 

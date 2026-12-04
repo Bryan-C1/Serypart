@@ -180,7 +180,7 @@ export default function VentasPage() {
         <ModalWrapper title="Nueva Venta" onClose={closeAll} maxWidth="max-w-6xl" tall>
           {error && <p role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
           <div ref={saleFormRef}>
-            <FormVenta formData={formData} setFormData={setFormData} />
+            <FormVenta formData={formData} setFormData={setFormData} allowMechanicAssignment />
             <ModalFooter validationRoot={saleFormRef} onCancel={closeAll} onSave={handleGuardarNuevo} saveLabel="Guardar Venta" />
           </div>
         </ModalWrapper>

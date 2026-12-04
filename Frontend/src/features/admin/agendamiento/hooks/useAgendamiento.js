@@ -17,15 +17,15 @@ export function useAgendamiento() {
   const [selectedDate, setSelectedDate] = useState("");
   const [currentDate, setCurrentDate] = useState(() => new Date());
 
-  const loadCitas = useCallback(async () => {
-    setLoading(true);
+  const loadCitas = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError("");
     try {
       setCitas(await getCitas());
     } catch (requestError) {
       setError(requestError.message);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, []);
 
@@ -45,6 +45,18 @@ export function useAgendamiento() {
     loadCitas();
     loadCatalogs();
   }, [loadCitas, loadCatalogs]);
+
+  useEffect(() => {
+    const refreshVisibleCitas = () => {
+      if (document.visibilityState === "visible") loadCitas(false);
+    };
+    const timer = window.setInterval(refreshVisibleCitas, 15_000);
+    document.addEventListener("visibilitychange", refreshVisibleCitas);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refreshVisibleCitas);
+    };
+  }, [loadCitas]);
 
   useEffect(() => {
     const updateCache = () => setCitas(getCitasGuardadas());

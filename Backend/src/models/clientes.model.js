@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const AgendamientoModel = require('./agendamiento.model');
 
 const TABLE = 'clientes';
 const PK = 'id_cliente';
@@ -105,16 +106,54 @@ async function restoreCascade(connection, clientId) {
     );
   }
 
-  for (const row of rows) {
-    if (row.entidad === 'vehiculo') {
-      await connection.query(
-        `UPDATE vehiculos SET estado = ? WHERE id_vehiculo = ? AND id_cliente = ? AND estado = 'anulado'`,
-        [row.estado_anterior, row.id_registro, clientId]
-      );
-    } else if (row.entidad === 'cita') {
+  for (const row of rows.filter((item) => item.entidad === 'vehiculo')) {
+    await connection.query(
+      `UPDATE vehiculos SET estado = ? WHERE id_vehiculo = ? AND id_cliente = ? AND estado = 'anulado'`,
+      [row.estado_anterior, row.id_registro, clientId]
+    );
+  }
+
+  const appointmentStates = new Map(
+    rows
+      .filter((row) => row.entidad === 'cita')
+      .map((row) => [Number(row.id_registro), row.estado_anterior])
+  );
+  if (appointmentStates.size > 0) {
+    const appointmentIds = [...appointmentStates.keys()];
+    const placeholders = appointmentIds.map(() => '?').join(', ');
+    const [appointments] = await connection.query(
+      `SELECT id_agendamiento, id_mecanico, id_servicio,
+              DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
+              TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
+         FROM agendamiento
+        WHERE id_cliente = ? AND estado = 'cancelada'
+          AND id_agendamiento IN (${placeholders})
+        ORDER BY fecha_cita, hora_cita, id_agendamiento
+        FOR UPDATE`,
+      [clientId, ...appointmentIds]
+    );
+    for (const appointment of appointments) {
+      const previousState = appointmentStates.get(Number(appointment.id_agendamiento));
+      if (!['completada', 'cancelada', 'anulada'].includes(String(previousState).toLowerCase())) {
+        const [serviceRows] = await connection.query(
+          'SELECT id_servicio FROM detalle_agendamiento WHERE id_agendamiento = ? ORDER BY id_detalle_agendamiento',
+          [appointment.id_agendamiento]
+        );
+        const serviceIds = serviceRows.length
+          ? serviceRows.map((service) => Number(service.id_servicio))
+          : appointment.id_servicio == null ? [] : [Number(appointment.id_servicio)];
+        await AgendamientoModel.validateAppointmentSchedule(
+          connection,
+          Number(appointment.id_mecanico),
+          appointment.fecha_cita,
+          appointment.hora_cita,
+          serviceIds,
+          Number(appointment.id_agendamiento)
+        );
+      }
       await connection.query(
         `UPDATE agendamiento SET estado = ? WHERE id_agendamiento = ? AND id_cliente = ? AND estado = 'cancelada'`,
-        [row.estado_anterior, row.id_registro, clientId]
+        [previousState, appointment.id_agendamiento, clientId]
       );
     }
   }
