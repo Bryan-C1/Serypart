@@ -1,17 +1,27 @@
 // src/features/Auth/components/AuthLayout.jsx
 import { AuthLogo } from "./AuthLogo";
+import { useEffect } from "react";
 
-export function AuthLayout({ children, aside, maxWidth = "max-w-[31rem]" }) {
+export function AuthLayout({ children, aside, maxWidth = "max-w-[26.5rem]", alignContentTop = false }) {
+  useEffect(() => {
+    const previousTheme = document.documentElement.dataset.theme;
+    document.documentElement.dataset.theme = "light";
+    return () => {
+      if (previousTheme) document.documentElement.dataset.theme = previousTheme;
+      else delete document.documentElement.dataset.theme;
+    };
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#d9d0e7] p-3 sm:p-4 lg:p-6">
-      <div className="mx-auto flex min-h-[calc(100vh-1.5rem)] max-w-[1500px] overflow-hidden rounded-[22px] border border-[#cdc3dd] bg-[#f1f1f1] shadow-[0_16px_36px_rgba(34,30,50,0.08)] lg:min-h-[calc(100vh-3rem)]">
-        <div className="flex flex-1 items-center justify-center px-4 py-8 sm:px-8 md:px-10 lg:px-12">
+    <div data-auth-page="true" className="min-h-screen bg-[#f2f2f2] font-[Inter,'Segoe_UI',Arial,sans-serif]">
+      <div className="flex min-h-screen overflow-hidden bg-[#f1f1f1]">
+        <div className={`flex min-h-screen w-full justify-center px-6 py-8 sm:px-10 lg:w-[50%] lg:px-[48px] xl:px-[56px] ${alignContentTop ? "items-start" : "items-center"}`}>
           <div className={`w-full ${maxWidth}`}>
             <AuthLogo />
             {children}
           </div>
         </div>
-        <div className="hidden lg:block lg:w-[54%] xl:w-[52%]">{aside}</div>
+        <div className="hidden min-h-screen lg:block lg:w-[50%]">{aside}</div>
       </div>
     </div>
   );

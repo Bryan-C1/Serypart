@@ -45,10 +45,19 @@ Si `agendamiento.id_mecanico` tiene una clave foránea heredada hacia
 `usuarios.id_usuario`, aplica `migrations/011_agendamiento_mecanicos_fk.sql`
 para enlazar las citas con `mecanicos.id_mecanico` y conservar las asignaciones
 de mecánicos existentes.
-Aplica `migrations/013_clientes_auto_increment.sql` para que la clave primaria
+Aplica `migrations/014_citas_mecanicos_por_duracion.sql` para permitir varias
+citas pendientes por mecánico cuando sus horarios no se traslapan. Aplica
+después `migrations/015_servicios_duracion_minutos.sql` para guardar la duración
+de cada servicio en minutos enteros; la migración convierte los formatos de
+duración reconocidos y deja los demás pendientes de corregir. En la aplicación
+se puede capturar la duración en minutos u horas. La duración de cada cita se
+calcula sumando los minutos de sus servicios.
+Aplica `migrations/016_notificaciones.sql` para guardar notificaciones
+automáticas de nuevas citas, ventas, repuestos, proveedores y compras.
+Aplica `migrations/017_clientes_auto_increment.sql` para que la clave primaria
 de `clientes` se genere automáticamente al registrar clientes independientes;
 la migración conserva y actualiza las referencias del ID legado `0`.
-Aplica `migrations/014_mecanicos_ubicacion.sql` para guardar el departamento,
+Aplica `migrations/018_mecanicos_ubicacion.sql` para guardar el departamento,
 la ciudad y la región de Antioquia de cada mecánico.
 El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
 El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
@@ -110,6 +119,8 @@ en `src/routes/index.js`.
 
 El módulo de mecánicos está disponible en `/api/mecanicos` (GET, GET por ID,
 POST, PUT y DELETE); todas sus rutas requieren autenticación.
+`GET /api/notificaciones` devuelve las 100 notificaciones más recientes y
+requiere autenticación.
 
 `usuarios` nunca devuelve el campo `contraseña` en las respuestas.
 

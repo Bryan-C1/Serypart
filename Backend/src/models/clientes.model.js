@@ -1,9 +1,21 @@
 const pool = require('../config/db');
+const AgendamientoModel = require('./agendamiento.model');
 
 const TABLE = 'clientes';
 const PK = 'id_cliente';
 
 async function ensureClientRelationColumns(connection = pool) {
+  const clientLocationColumns = [
+    { column: 'municipio', definition: 'VARCHAR(100) NULL' },
+    { column: 'departamento', definition: 'VARCHAR(100) NULL' },
+  ];
+
+  for (const { column, definition } of clientLocationColumns) {
+    const [columns] = await connection.query(`SHOW COLUMNS FROM ${TABLE} LIKE ?`, [column]);
+    if (columns.length !== 0) continue;
+    await connection.query(`ALTER TABLE ${TABLE} ADD COLUMN ${column} ${definition}`);
+  }
+
   const tables = [
     { table: 'vehiculos', column: 'id_cliente' },
     { table: 'venta', column: 'id_cliente' },
@@ -36,12 +48,12 @@ async function getById(id) {
 
 async function create(data) {
   await ensureClientRelationColumns();
-  const { nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, estado } = data;
+  const { nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, municipio, departamento, estado } = data;
   const [result] = await pool.query(
     `INSERT INTO ${TABLE}
-      (nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, estado)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [nombre, apellido, tipo_documento || null, numero_documento, fecha_registro || null, email || null, telefono || null, direccion || null, estado || 'activo']
+      (nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, municipio, departamento, estado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [nombre, apellido, tipo_documento || null, numero_documento, fecha_registro || null, email || null, telefono || null, direccion || null, municipio || null, departamento || null, estado || 'activo']
   );
   return getById(result.insertId);
 }
@@ -94,16 +106,54 @@ async function restoreCascade(connection, clientId) {
     );
   }
 
-  for (const row of rows) {
-    if (row.entidad === 'vehiculo') {
-      await connection.query(
-        `UPDATE vehiculos SET estado = ? WHERE id_vehiculo = ? AND id_cliente = ? AND estado = 'anulado'`,
-        [row.estado_anterior, row.id_registro, clientId]
-      );
-    } else if (row.entidad === 'cita') {
+  for (const row of rows.filter((item) => item.entidad === 'vehiculo')) {
+    await connection.query(
+      `UPDATE vehiculos SET estado = ? WHERE id_vehiculo = ? AND id_cliente = ? AND estado = 'anulado'`,
+      [row.estado_anterior, row.id_registro, clientId]
+    );
+  }
+
+  const appointmentStates = new Map(
+    rows
+      .filter((row) => row.entidad === 'cita')
+      .map((row) => [Number(row.id_registro), row.estado_anterior])
+  );
+  if (appointmentStates.size > 0) {
+    const appointmentIds = [...appointmentStates.keys()];
+    const placeholders = appointmentIds.map(() => '?').join(', ');
+    const [appointments] = await connection.query(
+      `SELECT id_agendamiento, id_mecanico, id_servicio,
+              DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
+              TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
+         FROM agendamiento
+        WHERE id_cliente = ? AND estado = 'cancelada'
+          AND id_agendamiento IN (${placeholders})
+        ORDER BY fecha_cita, hora_cita, id_agendamiento
+        FOR UPDATE`,
+      [clientId, ...appointmentIds]
+    );
+    for (const appointment of appointments) {
+      const previousState = appointmentStates.get(Number(appointment.id_agendamiento));
+      if (!['completada', 'cancelada', 'anulada'].includes(String(previousState).toLowerCase())) {
+        const [serviceRows] = await connection.query(
+          'SELECT id_servicio FROM detalle_agendamiento WHERE id_agendamiento = ? ORDER BY id_detalle_agendamiento',
+          [appointment.id_agendamiento]
+        );
+        const serviceIds = serviceRows.length
+          ? serviceRows.map((service) => Number(service.id_servicio))
+          : appointment.id_servicio == null ? [] : [Number(appointment.id_servicio)];
+        await AgendamientoModel.validateAppointmentSchedule(
+          connection,
+          Number(appointment.id_mecanico),
+          appointment.fecha_cita,
+          appointment.hora_cita,
+          serviceIds,
+          Number(appointment.id_agendamiento)
+        );
+      }
       await connection.query(
         `UPDATE agendamiento SET estado = ? WHERE id_agendamiento = ? AND id_cliente = ? AND estado = 'cancelada'`,
-        [row.estado_anterior, row.id_registro, clientId]
+        [previousState, appointment.id_agendamiento, clientId]
       );
     }
   }
@@ -180,12 +230,13 @@ async function annulRelatedRecords(connection, clientId) {
 }
 
 async function update(id, data) {
+  await ensureClientRelationColumns();
   const connection = await pool.getConnection();
-  const fields = ['nombre', 'apellido', 'tipo_documento', 'numero_documento', 'fecha_registro', 'email', 'telefono', 'direccion', 'estado'];
+  const fields = ['nombre', 'apellido', 'tipo_documento', 'numero_documento', 'fecha_registro', 'email', 'telefono', 'direccion', 'municipio', 'departamento', 'estado'];
   try {
     await connection.beginTransaction();
     const [existingRows] = await connection.query(
-      `SELECT estado FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
+      `SELECT estado, numero_documento FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );
     if (existingRows.length === 0) {
@@ -194,7 +245,8 @@ async function update(id, data) {
     }
     if (Object.prototype.hasOwnProperty.call(data, 'numero_documento') && data.numero_documento != null) {
       const numeroDocumento = String(data.numero_documento).trim();
-      if (numeroDocumento) {
+      const currentNumeroDocumento = String(existingRows[0].numero_documento || '').trim();
+      if (numeroDocumento && numeroDocumento !== currentNumeroDocumento) {
         const [duplicateRows] = await connection.query(
           `SELECT ${PK} FROM ${TABLE}
             WHERE TRIM(numero_documento) = ? AND ${PK} <> ?

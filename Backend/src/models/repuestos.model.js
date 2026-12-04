@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { addNotification } = require('../services/notifications.service');
 
 // Modelo de la tabla `repuestos`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -17,11 +18,30 @@ async function getById(id) {
 
 async function create(data) {
   const { nombre, descripcion, id_marca_repuesto, precio_unitario, stock, stock_minimo, estado } = data;
-  const [result] = await pool.query(
-    `INSERT INTO ${TABLE} (nombre, descripcion, id_marca_repuesto, precio_unitario, stock, stock_minimo, estado) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [nombre, descripcion, id_marca_repuesto, precio_unitario, stock, stock_minimo, estado]
-  );
-  return getById(result.insertId);
+  const connection = await pool.getConnection();
+  let partId;
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `INSERT INTO ${TABLE} (nombre, descripcion, id_marca_repuesto, precio_unitario, stock, stock_minimo, estado) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [nombre, descripcion, id_marca_repuesto, precio_unitario, stock, stock_minimo, estado]
+    );
+    partId = result.insertId;
+    await addNotification(connection, {
+      type: 'repuestos',
+      recordId: partId,
+      title: 'Nuevo repuesto registrado',
+      message: `${nombre} · Stock: ${stock}`,
+      category: 'Inventario',
+    });
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+  return getById(partId);
 }
 
 async function update(id, data) {

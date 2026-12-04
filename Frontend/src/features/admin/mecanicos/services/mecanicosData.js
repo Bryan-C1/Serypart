@@ -7,10 +7,18 @@ export const initialMecanicos = [
 ];
 
 export const especialidades = ["Motor", "Transmisión", "Frenos", "Electricidad", "Suspensión", "Carrocería", "General"];
-export const DEPARTAMENTOS_COLOMBIA = ["Antioquia", "Bogotá D.C.", "Valle del Cauca", "Caldas", "Risaralda"];
-export const CIUDADES_ANTIOQUIA = ["Medellín", "Envigado", "Itagüí", "Bello", "Rionegro", "Apartadó", "Turbo", "Chigorodó"];
-export const REGIONES_ANTIOQUIA = ["Valle de Aburrá", "Norte", "Occidente", "Oriente", "Sur", "Suroeste", "Nordeste", "Bajo Cauca", "Magdalena Medio"];
-
+export const REGIONES_ANTIOQUIA = [
+  "Valle de Aburrá",
+  "Bajo Cauca",
+  "Magdalena Medio",
+  "Nordeste",
+  "Norte",
+  "Occidente",
+  "Oriente",
+  "Suroeste",
+  "Urabá",
+  "Sur",
+];
 export const emptyForm = {
   nombre: "", apellido: "", tipoDocumento: "CC", numeroDocumento: "", direccion: "", email: "", telefono: "", estado: "activo", cedula: "", especialidad: "General",
   departamento: "Antioquia", ciudad: "Medellín", regionAntioquia: "Valle de Aburrá", calificacion: 5.0, notas: "",

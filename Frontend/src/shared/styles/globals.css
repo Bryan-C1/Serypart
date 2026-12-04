@@ -61,3 +61,12 @@ table td:last-child {
 table tbody tr + tr td {
   border-top: 1px solid var(--border);
 }
+
+[data-auth-page="true"] input:not([type="checkbox"]):not([type="radio"]) {
+  background-color: #ffffff !important;
+  color: #111827 !important;
+}
+
+[data-auth-page="true"] input::placeholder {
+  color: #64748b !important;
+}

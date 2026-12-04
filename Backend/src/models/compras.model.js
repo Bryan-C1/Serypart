@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { addNotification } = require('../services/notifications.service');
 
 // Modelo de la tabla `compra`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -17,11 +18,30 @@ async function getById(id) {
 
 async function create(data) {
   const { id_proveedor, fecha_compra, total, estado } = data;
-  const [result] = await pool.query(
-    `INSERT INTO ${TABLE} (id_proveedor, fecha_compra, total, estado) VALUES (?, ?, ?, ?)`,
-    [id_proveedor, fecha_compra, total, estado]
-  );
-  return getById(result.insertId);
+  const connection = await pool.getConnection();
+  let purchaseId;
+  try {
+    await connection.beginTransaction();
+    const [result] = await connection.query(
+      `INSERT INTO ${TABLE} (id_proveedor, fecha_compra, total, estado) VALUES (?, ?, ?, ?)`,
+      [id_proveedor, fecha_compra, total, estado]
+    );
+    purchaseId = result.insertId;
+    await addNotification(connection, {
+      type: 'compras',
+      recordId: purchaseId,
+      title: 'Nueva compra registrada',
+      message: `Compra #${purchaseId} · Total: $${Number(total).toFixed(2)}`,
+      category: 'Compras',
+    });
+    await connection.commit();
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+  return getById(purchaseId);
 }
 
 async function update(id, data) {

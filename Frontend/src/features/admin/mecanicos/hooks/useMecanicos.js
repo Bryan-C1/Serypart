@@ -6,16 +6,18 @@ import {
   updateMecanico,
   updateMecanicoEstado,
 } from "../services/mecanicosService";
-import { emptyForm, estadoConfig } from "../services/mecanicosData";
+import { emptyForm } from "../services/mecanicosData";
 import { getEmailValidation } from "../utils/emailValidation";
+import { exportMecanicosToExcel } from "../services/mecanicosExport";
 
-const itemsPerPage = 10;
+const itemsPerPage = 5;
 
 export function useMecanicos() {
   const [mecanicos, setMecanicos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [exportError, setExportError] = useState("");
   const [formError, setFormError] = useState("");
   const savingRef = useRef(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -96,35 +98,6 @@ export function useMecanicos() {
     }
   });
 
-  const handleExportar = async () => {
-    const XLSX = await import("@e965/xlsx");
-    const headers = [
-      "Tipo de documento",
-      "Número de documento",
-      "Nombre",
-      "Apellido",
-      "Teléfono",
-      "Dirección",
-      "Especialidad",
-      "Estado",
-    ];
-    const rows = sortedMecanicos.map((mecanico) => [
-      mecanico.tipoDocumento || "—",
-      mecanico.numeroDocumento || "—",
-      mecanico.nombre || "—",
-      mecanico.apellido || "—",
-      mecanico.telefono || "—",
-      mecanico.direccion || "—",
-      mecanico.especialidad || "—",
-      estadoConfig[mecanico.estado]?.label || mecanico.estado || "—",
-    ]);
-    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
-    worksheet["!cols"] = headers.map((header) => ({ wch: header.length + 4 }));
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Mecánicos");
-    XLSX.writeFile(workbook, "mecanicos.xlsx");
-  };
-
   const totalPages = Math.max(Math.ceil(sortedMecanicos.length / itemsPerPage), 1);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const endIndex = startIndex + itemsPerPage;
@@ -157,6 +130,17 @@ export function useMecanicos() {
     setSortBy("nombre-asc");
   };
 
+  const handleExportarExcel = async () => {
+    setExportError("");
+    try {
+      await exportMecanicosToExcel(sortedMecanicos);
+    } catch (exportFailure) {
+      setExportError(exportFailure instanceof Error
+        ? `No se pudo exportar el archivo de mecánicos: ${exportFailure.message}`
+        : "No se pudo exportar el archivo de mecánicos.");
+    }
+  };
+
   const stats = {
     total: mecanicos.length,
     activos: mecanicos.filter((m) => m.estado === "activo").length,
@@ -167,6 +151,22 @@ export function useMecanicos() {
 
   const handleGuardarNuevo = async () => {
     if (!formData.nombre.trim()) return;
+    const numeroDocumento = String(formData.numeroDocumento || "");
+    const documentoValido = formData.tipoDocumento === "CC"
+      ? /^[0-9]{3,10}$/.test(numeroDocumento)
+      : formData.tipoDocumento === "CE"
+        ? /^[0-9]{4,7}$/.test(numeroDocumento)
+        : formData.tipoDocumento === "NIT"
+          ? /^(?:[0-9]{9}|[0-9]{10}|[0-9]{9}-[0-9]|[0-9]{10}-[0-9]|[0-9]{3}\.[0-9]{3}\.[0-9]{3}(?:-[0-9])?)$/.test(numeroDocumento)
+          : /^[A-Za-z0-9]{6,9}$/.test(numeroDocumento);
+    if (!documentoValido) {
+      setFormError("El número de documento no corresponde al tipo seleccionado.");
+      return;
+    }
+    if (!/^[0-9]{7,10}$/.test(String(formData.telefono || ""))) {
+      setFormError("El teléfono debe contener entre 7 y 10 dígitos.");
+      return;
+    }
     const emailValidation = getEmailValidation(formData.email);
     if (!emailValidation.valid) {
       setFormError(emailValidation.message);
@@ -190,6 +190,22 @@ export function useMecanicos() {
 
   const handleGuardarEdicion = async () => {
     if (!selectedMecanico || !formData.nombre.trim()) return;
+    const numeroDocumento = String(formData.numeroDocumento || "");
+    const documentoValido = formData.tipoDocumento === "CC"
+      ? /^[0-9]{3,10}$/.test(numeroDocumento)
+      : formData.tipoDocumento === "CE"
+        ? /^[0-9]{4,7}$/.test(numeroDocumento)
+        : formData.tipoDocumento === "NIT"
+          ? /^(?:[0-9]{9}|[0-9]{10}|[0-9]{9}-[0-9]|[0-9]{10}-[0-9]|[0-9]{3}\.[0-9]{3}\.[0-9]{3}(?:-[0-9])?)$/.test(numeroDocumento)
+          : /^[A-Za-z0-9]{6,9}$/.test(numeroDocumento);
+    if (!documentoValido) {
+      setFormError("El número de documento no corresponde al tipo seleccionado.");
+      return;
+    }
+    if (!/^[0-9]{7,10}$/.test(String(formData.telefono || ""))) {
+      setFormError("El teléfono debe contener entre 7 y 10 dígitos.");
+      return;
+    }
     const emailValidation = getEmailValidation(formData.email);
     if (!emailValidation.valid) {
       setFormError(emailValidation.message);
@@ -263,14 +279,15 @@ export function useMecanicos() {
 
   return {
     searchTerm, filterEstado, filterEspecialidad, showFilters, setShowFilters, sortBy,
-    loading, saving, error, formError, successMessage, loadMecanicos,
+    loading, saving, error, exportError, formError, loadMecanicos,
+    successMessage,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     mecanicos, sortedMecanicos, paginatedMecanicos, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedMecanico, formData, setFormData,
-    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterEstadoChange, handleFilterEspecialidadChange, handleSortChange, clearFilters, handleExportarExcel,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
-    handleToggleEstado, handleReactivar, handleExportar, closeAll,
+    handleToggleEstado, handleReactivar, closeAll,
   };
 }

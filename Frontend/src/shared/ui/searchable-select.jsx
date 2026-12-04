@@ -1,6 +1,22 @@
 import { Children, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search } from "lucide-react";
 
+function OptionLabel({ option }) {
+  if (!option?.code) return option?.label;
+  return (
+    <span
+      className="flex min-w-0 items-center gap-2"
+      style={{ paddingLeft: `${Math.min(option.depth, 2) * 0.75}rem` }}
+    >
+      {option.depth > 0 && <span className="shrink-0 text-muted-foreground" aria-hidden="true">└</span>}
+      <span className="shrink-0 rounded bg-primary/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-primary">
+        {option.code}
+      </span>
+      <span className="min-w-0 flex-1 truncate">{option.name}</span>
+    </span>
+  );
+}
+
 export function SearchableSelect({
   value = "",
   onChange,
@@ -22,7 +38,15 @@ export function SearchableSelect({
     const collect = (child) => {
       if (!child) return;
       if (child.props?.value !== undefined) {
-        items.push({ ...child.props, label: String(child.props.children ?? "") });
+        const name = String(child.props["data-name"] ?? child.props.children ?? "");
+        const code = String(child.props["data-code"] || "");
+        items.push({
+          ...child.props,
+          name,
+          code,
+          depth: Number(child.props["data-depth"] || 0),
+          label: code ? `${code} ${name}` : name,
+        });
         return;
       }
       if (child.props?.children) Children.forEach(child.props.children, collect);
@@ -60,8 +84,8 @@ export function SearchableSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
       >
-        <span className={`truncate ${selected ? textClassName : `${textClassName}/80`}`}>
-          {selected?.label || placeholder}
+        <span className={`min-w-0 flex-1 ${selected ? "" : "truncate"} ${selected ? textClassName : `${textClassName}/80`}`}>
+          {selected ? <OptionLabel option={selected} /> : placeholder}
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 opacity-60" />
       </button>
@@ -90,7 +114,7 @@ export function SearchableSelect({
                 onClick={() => selectOption(option)}
                 className={`block w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${String(option.value) === String(value) ? "bg-primary font-medium text-primary-foreground" : "hover:bg-accent"}`}
               >
-                {option.label}
+                <OptionLabel option={option} />
               </button>
             ))}
           </div>

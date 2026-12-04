@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { addVehicleHistory } = require('../services/vehicle-history.service');
+const { addNotification } = require('../services/notifications.service');
 
 // Modelo de la tabla `venta`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -17,6 +18,11 @@ async function ensureAppointmentRelationColumn(connection = pool) {
   const [columns] = await connection.query("SHOW COLUMNS FROM venta LIKE 'id_agendamiento'");
   if (columns.length === 0) {
     await connection.query('ALTER TABLE venta ADD COLUMN id_agendamiento INT NULL');
+  }
+
+  const [mechanicColumns] = await connection.query("SHOW COLUMNS FROM agendamiento LIKE 'id_mecanico'");
+  if (mechanicColumns.length === 0) {
+    await connection.query('ALTER TABLE agendamiento ADD COLUMN id_mecanico INT NULL');
   }
 
   const [existingIndex] = await connection.query(
@@ -311,6 +317,13 @@ async function create(data) {
       await insertServiceItems(connection, saleId, serviceItems);
     }
     if (estado === 'pagada') await addSaleHistory(connection, saleId, id_cliente, fecha_venta);
+    await addNotification(connection, {
+      type: 'ventas',
+      recordId: saleId,
+      title: 'Nueva venta registrada',
+      message: `Venta #${saleId} · Total: $${Number(total).toFixed(2)}`,
+      category: 'Finanzas',
+    });
     await connection.commit();
   } catch (error) {
     await connection.rollback();

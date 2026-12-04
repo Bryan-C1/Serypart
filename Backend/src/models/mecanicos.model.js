@@ -6,7 +6,17 @@ const PK = 'id_mecanico';
 const MECHANIC_FIELDS = `m.${PK}, m.id_usuario, m.especialidad, m.turno,
                          m.departamento, m.ciudad, m.region_antioquia,
                          u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
-                         u.direccion, u.email, u.telefono, u.estado`;
+                         u.direccion, u.municipio, u.departamento AS departamento_usuario,
+                         u.email, u.telefono, u.estado`;
+
+async function ensureLocationColumns(connection = pool) {
+  for (const column of ['municipio', 'departamento']) {
+    const [columns] = await connection.query('SHOW COLUMNS FROM usuarios LIKE ?', [column]);
+    if (columns.length === 0) {
+      await connection.query(`ALTER TABLE usuarios ADD COLUMN ${column} VARCHAR(100) NULL`);
+    }
+  }
+}
 
 function validationError(message) {
   const error = new Error(message);
@@ -74,6 +84,7 @@ function handleDuplicate(error) {
 }
 
 async function getAll() {
+  await ensureLocationColumns();
   const [rows] = await pool.query(
     `SELECT ${MECHANIC_FIELDS}
        FROM ${TABLE} m
@@ -84,6 +95,7 @@ async function getAll() {
 }
 
 async function getById(id) {
+  await ensureLocationColumns();
   const [rows] = await pool.query(
     `SELECT ${MECHANIC_FIELDS}
        FROM ${TABLE} m
@@ -113,6 +125,7 @@ async function getMechanicRole(connection) {
 
 async function create(data) {
   validate(data);
+  await ensureLocationColumns();
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -120,12 +133,12 @@ async function create(data) {
     const [userResult] = await connection.query(
       `INSERT INTO usuarios
         (nombre, apellido, numero_documento, tipo_documento, fecha_registro, email,
-         contraseña, telefono, estado, id_rol, direccion)
-       VALUES (?, ?, ?, ?, CURDATE(), ?, NULL, ?, 'activo', ?, ?)`,
+         contraseña, telefono, estado, id_rol, direccion, municipio, departamento)
+       VALUES (?, ?, ?, ?, CURDATE(), ?, NULL, ?, 'activo', ?, ?, ?, ?)`,
       [
         String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
         data.tipo_documento || 'CC', String(data.email).trim(),
-        data.telefono || '', idRol, data.direccion || '',
+        data.telefono || '', idRol, data.direccion || '', data.municipio || data.ciudad || null, data.departamento || null,
       ]
     );
     const userId = userResult.insertId;
@@ -156,6 +169,7 @@ async function create(data) {
 
 async function update(id, data) {
   validate(data);
+  await ensureLocationColumns();
   const connection = await pool.getConnection();
   try {
     await connection.beginTransaction();
@@ -171,12 +185,12 @@ async function update(id, data) {
     const userId = mechanics[0].id_usuario;
     const userFields = [
       'nombre = ?', 'apellido = ?', 'numero_documento = ?', 'tipo_documento = ?',
-      'email = ?', 'telefono = ?', 'estado = ?', 'direccion = ?',
+      'email = ?', 'telefono = ?', 'estado = ?', 'direccion = ?', 'municipio = ?', 'departamento = ?',
     ];
     const userValues = [
       String(data.nombre).trim(), data.apellido || '', normalizeDocument(data.numero_documento),
       data.tipo_documento || 'CC', String(data.email).trim(), data.telefono || '',
-      data.estado || 'activo', data.direccion || '',
+      data.estado || 'activo', data.direccion || '', data.municipio || data.ciudad || null, data.departamento || null,
     ];
     await connection.query(
       `UPDATE usuarios SET ${userFields.join(', ')} WHERE id_usuario = ?`,

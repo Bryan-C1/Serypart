@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { emptyForm, guardarVehiculos } from "../services/vehiculosData";
 import { getClientesActivos } from "../../clientes/services/clientesService";
 import { createVehiculo, getTiposVehiculo, getVehiculos, updateVehiculo } from "../services/vehiculosService";
+import { getVehicleColorName } from "../services/vehicleColors";
 
 function hasSelection(value) {
   return value !== null && value !== undefined && String(value).trim() !== "";
@@ -25,7 +26,7 @@ export function useVehiculos() {
   const [sortDirection, setSortDirection] = useState("asc");
   const [currentPage, setCurrentPage] = useState(1);
 
-  const itemsPerPage = viewMode === "cards" ? 6 : 10;
+  const itemsPerPage = 5;
 
   const [modal, setModal] = useState("none");
   const [selected, setSelected] = useState(null);
@@ -97,11 +98,7 @@ export function useVehiculos() {
       (v.modelo || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
       String(v.id_marca).includes(searchTerm) ||
       String(v.id_modelo).includes(searchTerm);
-    const matchEstado = filterEstado === "anulados"
-      ? v.estado === "anulado"
-      : filterEstado === "todos"
-        ? v.estado !== "anulado"
-        : v.estado === filterEstado;
+    const matchEstado = filterEstado === "todos" || v.estado === filterEstado;
     const matchCliente = !clienteId || String(v.id_cliente) === clienteId;
     return matchSearch && matchEstado && matchCliente;
   });
@@ -210,6 +207,13 @@ export function useVehiculos() {
     setCurrentPage(1);
   }
 
+  function clearFilters() {
+    setSearchTerm("");
+    setFilterEstado("todos");
+    setSortDirection("asc");
+    setCurrentPage(1);
+  }
+
   function handleViewModeChange(nextMode) {
     setViewMode(nextMode);
     setCurrentPage(1);
@@ -245,7 +249,7 @@ export function useVehiculos() {
         cliente: vehiculo.nombre_cliente || "",
         marca: vehiculo.marca || "",
         modelo: vehiculo.modelo || "",
-        color: vehiculo.color || "",
+        color: getVehicleColorName(vehiculo.color),
         anio: vehiculo.año || "",
         estado: vehiculo.estado === "anulado"
           ? "Anulado"
@@ -300,6 +304,6 @@ export function useVehiculos() {
     modal, selected, form, setForm, deleteId, setDeleteId,
     filteredVehiculos, stats, currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedVehiculos,
     openCrear, openEditar, openVer, closeModal, handleGuardar, handleEliminar, handleToggleEstado,
-    handleSearchChange, handleFilterChange, handleViewModeChange, handleSortToggle, handleExportarExcel,
+    handleSearchChange, handleFilterChange, clearFilters, handleViewModeChange, handleSortToggle, handleExportarExcel,
   };
 }

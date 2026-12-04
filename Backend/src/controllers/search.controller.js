@@ -165,8 +165,12 @@ async function search(req, res, next) {
   if (query.length < 2) return res.json([]);
 
   try {
+    const terms = query.split(/\s+/).filter(Boolean);
+    const patterns = terms.map(likeTerm);
+    const searchCondition = terms.map(() => 'LIKE ?').join(' AND ');
     const resultsByTarget = await Promise.all(searchTargets.map(async (target) => {
-      const [rows] = await pool.query(target.sql, [likeTerm(query)]);
+      const sql = target.sql.replace('LIKE ?', searchCondition);
+      const [rows] = await pool.query(sql, patterns);
       return rows.map(({ searchable, ...row }) => ({
         ...row,
         type: target.type,

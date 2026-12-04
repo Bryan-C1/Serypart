@@ -89,6 +89,9 @@ test('updates a mechanic status without requiring a profile update', async (t) =
   const pool = {
     async query(sql, values) {
       queries.push({ sql, values });
+      if (sql.includes('SHOW COLUMNS FROM usuarios')) {
+        return [[{ Field: values[0] }]];
+      }
       if (sql.includes('SELECT id_usuario FROM mecanicos')) {
         return [[{ id_usuario: 42 }]];
       }
@@ -108,7 +111,7 @@ test('updates a mechanic status without requiring a profile update', async (t) =
 
   assert.equal(updated.estado, 'activo');
   assert.ok(queries.some(({ sql }) => sql.includes('UPDATE usuarios SET estado = ?')));
-  assert.equal(queries.length, 3);
+  assert.equal(queries.filter(({ sql }) => sql.includes('SHOW COLUMNS FROM usuarios')).length, 2);
   await assert.rejects(() => model.updateStatus(7, 'estado-invalido'), /estado del mecánico no es válido/);
 });
 
@@ -123,6 +126,8 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   });
 
   let insertedMechanicValues;
+  let insertedUserValues;
+  let updatedUserValues;
   let updatedMechanicValues;
   const connection = {
     async beginTransaction() {},
@@ -131,14 +136,20 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
     release() {},
     async query(sql, values) {
       if (sql.includes('SELECT id_rol')) return [[{ id_rol: 3 }]];
-      if (sql.includes('INSERT INTO usuarios')) return [{ insertId: 42 }];
+      if (sql.includes('INSERT INTO usuarios')) {
+        insertedUserValues = values;
+        return [{ insertId: 42 }];
+      }
       if (sql.includes('SELECT COALESCE(MAX')) return [[{ next_id: 8 }]];
       if (sql.includes('INSERT INTO mecanicos')) {
         insertedMechanicValues = values;
         return [{ affectedRows: 1 }];
       }
       if (sql.includes('SELECT id_usuario FROM mecanicos')) return [[{ id_usuario: 42 }]];
-      if (sql.includes('UPDATE usuarios SET')) return [{ affectedRows: 1 }];
+      if (sql.includes('UPDATE usuarios SET')) {
+        updatedUserValues = values;
+        return [{ affectedRows: 1 }];
+      }
       if (sql.includes('UPDATE mecanicos SET')) {
         updatedMechanicValues = values;
         return [{ affectedRows: 1 }];
@@ -148,7 +159,10 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   };
   const pool = {
     async getConnection() { return connection; },
-    async query(sql) {
+    async query(sql, values) {
+      if (sql.includes('SHOW COLUMNS FROM usuarios')) {
+        return [[{ Field: values[0] }]];
+      }
       if (sql.includes('JOIN usuarios')) {
         return [[{
           id_mecanico: 8,
@@ -176,6 +190,7 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   };
 
   await model.create(profile);
+  assert.deepEqual(insertedUserValues.slice(-2), ['Medellín', 'Antioquia']);
   assert.deepEqual(insertedMechanicValues.slice(4), [
     'Antioquia',
     'Medellín',
@@ -188,6 +203,7 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
     ciudad: 'Manizales',
     region_antioquia: null,
   });
+  assert.deepEqual(updatedUserValues.slice(-4, -1), ['Calle 123', 'Manizales', 'Caldas']);
   assert.deepEqual(updatedMechanicValues, [
     'General',
     'Completo',

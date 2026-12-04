@@ -1,11 +1,13 @@
 import { ArrowLeft, X } from "lucide-react";
 import { ImageWithFallback } from "../../../../shared/figma/ImageWithFallback";
 import { onlyLettersAndDigits, reportInvalidField } from "../../../../shared/utils/inputValidation";
+import { convertDurationToMinutes } from "../../../../shared/utils/serviceDuration";
 import { tiposVehiculo } from "../services/serviciosData";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 
 export function ServicioFormModal({ modal, form, setForm, onClose, onBack, onGuardar, saving, error }) {
   if (modal !== "crear" && modal !== "editar") return null;
+  const duracionMinutos = convertDurationToMinutes(form.duracion_valor, form.duracion_unidad);
 
   const handleImageChange = (event) => {
     const file = event.target.files?.[0];
@@ -101,14 +103,35 @@ export function ServicioFormModal({ modal, form, setForm, onClose, onBack, onGua
               />
             </div>
             <div>
-              <label className="block text-sm font-medium mb-2">Duración estimada</label>
-              <input
-                type="text"
-                placeholder="45 min"
-                value={form.duracion_estimada}
-                onChange={(e) => setForm((f) => ({ ...f, duracion_estimada: e.target.value }))}
-                className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
-              />
+              <label className="block text-sm font-medium mb-2">Duración estimada *</label>
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <input
+                  type="number"
+                  min={form.duracion_unidad === "horas" ? "0.01" : "1"}
+                  max={form.duracion_unidad === "horas" ? "24" : "1440"}
+                  step={form.duracion_unidad === "horas" ? "0.01" : "1"}
+                  inputMode="decimal"
+                  placeholder={form.duracion_unidad === "horas" ? "1.5" : "45"}
+                  value={form.duracion_valor}
+                  onChange={(e) => setForm((f) => ({ ...f, duracion_valor: e.target.value }))}
+                  required
+                  className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                />
+                <SearchableSelect
+                  value={form.duracion_unidad}
+                  onChange={(e) => setForm((f) => ({ ...f, duracion_unidad: e.target.value }))}
+                  searchable={false}
+                  className="px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring service-select"
+                >
+                  <option value="minutos">Minutos</option>
+                  <option value="horas">Horas</option>
+                </SearchableSelect>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {duracionMinutos == null
+                  ? "Ingresa una duración válida; las fracciones de hora deben equivaler a minutos completos."
+                  : `Se guardará como ${duracionMinutos} minutos.`}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Tipo de vehículo</label>
@@ -137,7 +160,7 @@ export function ServicioFormModal({ modal, form, setForm, onClose, onBack, onGua
         <div className="p-6 border-t border-border flex justify-end">
           <button
             onClick={() => reportInvalidField() && onGuardar()}
-            disabled={!form.nombre || !form.precio || saving}
+            disabled={!form.nombre || !form.precio || duracionMinutos == null || saving}
             className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? "Guardando..." : modal === "crear" ? "Guardar Servicio" : "Actualizar Servicio"}
