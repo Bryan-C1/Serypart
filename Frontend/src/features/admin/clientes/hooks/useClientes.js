@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { emptyForm } from "../services/clientesData";
 import { createCliente, deleteCliente, getClientes, updateCliente } from "../services/clientesService";
 
-const itemsPerPage = 10;
+const itemsPerPage = 5;
 
 export function useClientes() {
   const [clientes, setClientes] = useState([]);
@@ -43,11 +43,7 @@ export function useClientes() {
       c.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.apellido.toLowerCase().includes(searchTerm.toLowerCase()) ||
       c.numeroDocumento.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchEstado = filterEstado === "anulados"
-      ? c.estado === "anulado"
-      : filterEstado === "todos"
-        ? c.estado !== "anulado"
-        : c.estado === filterEstado;
+    const matchEstado = filterEstado === "todos" || c.estado === filterEstado;
     return matchSearch && matchEstado;
   });
 
@@ -97,6 +93,8 @@ export function useClientes() {
         { header: "Número de documento", key: "numeroDocumento", width: 22 },
         { header: "Teléfono", key: "telefono", width: 18 },
         { header: "Dirección", key: "direccion", width: 32 },
+        { header: "Municipio", key: "municipio", width: 22 },
+        { header: "Departamento", key: "departamento", width: 22 },
         { header: "Correo electrónico", key: "email", width: 30 },
         { header: "Fecha de registro", key: "fechaRegistro", width: 20 },
         { header: "Última visita", key: "ultimaVisita", width: 18 },
@@ -110,6 +108,8 @@ export function useClientes() {
         numeroDocumento: cliente.numeroDocumento,
         telefono: cliente.telefono,
         direccion: cliente.direccion,
+        municipio: cliente.municipio,
+        departamento: cliente.departamento,
         email: cliente.email,
         fechaRegistro: cliente.fechaRegistro,
         ultimaVisita: cliente.ultimaVisita,
@@ -130,7 +130,7 @@ export function useClientes() {
         pattern: "solid",
         fgColor: { argb: "FF334155" },
       };
-      worksheet.autoFilter = { from: "A1", to: `K${worksheet.rowCount}` };
+      worksheet.autoFilter = { from: "A1", to: `M${worksheet.rowCount}` };
 
       const buffer = await workbook.xlsx.writeBuffer();
       const blob = new Blob([buffer], {
@@ -185,6 +185,7 @@ export function useClientes() {
   };
 
   const handleEditar = (cliente) => {
+    setError("");
     setSelectedCliente(cliente);
     setFormData({
       ...emptyForm,
@@ -194,6 +195,8 @@ export function useClientes() {
       apellido: cliente.apellido || "",
       telefono: cliente.telefono || "",
       direccion: cliente.direccion || "",
+      municipio: cliente.municipio || "",
+      departamento: cliente.departamento || "",
       estado: cliente.estado,
       email: cliente.email || "",
       fechaRegistro: cliente.fechaRegistro || "",
@@ -215,7 +218,8 @@ export function useClientes() {
       (formData.telefono && !/^\d+$/.test(formData.telefono))
     ) return;
     const numeroDocumento = formData.numeroDocumento.trim();
-    const documentoDuplicado = clientes.some((cliente) =>
+    const numeroDocumentoActual = String(selectedCliente.numeroDocumento || "").trim();
+    const documentoDuplicado = numeroDocumento !== numeroDocumentoActual && clientes.some((cliente) =>
       cliente.id !== selectedCliente.id &&
       String(cliente.numeroDocumento || "").trim() === numeroDocumento
     );
@@ -237,6 +241,7 @@ export function useClientes() {
   };
 
   const handleEliminar = (cliente) => {
+    setError("");
     setSelectedCliente(cliente);
     setShowDeleteModal(true);
   };
@@ -264,10 +269,6 @@ export function useClientes() {
         setClientes((current) => current.map((item) => item.id === updated.id
           ? { ...item, ...updated, vehiculos: item.vehiculos, ultimaVisita: item.ultimaVisita }
           : item));
-        if (filterEstado === "anulados") {
-          setFilterEstado("todos");
-          setCurrentPage(1);
-        }
         return;
       }
       const updated = await updateCliente(cliente.id, {

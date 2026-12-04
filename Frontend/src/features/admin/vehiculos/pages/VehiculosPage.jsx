@@ -17,7 +17,7 @@ export default function VehiculosPage() {
     modal, selected, form, setForm, deleteId, setDeleteId,
     filteredVehiculos, stats, currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedVehiculos,
     openCrear, openEditar, openVer, closeModal, handleGuardar, handleEliminar, handleToggleEstado,
-    handleSearchChange, handleFilterChange, handleViewModeChange, handleSortToggle, handleExportarExcel,
+    handleSearchChange, handleFilterChange, clearFilters, handleViewModeChange, handleSortToggle, handleExportarExcel,
   } = useVehiculos();
 
   return (
@@ -61,6 +61,7 @@ export default function VehiculosPage() {
           onSearchChange={handleSearchChange}
           filterEstado={filterEstado}
           onFilterChange={handleFilterChange}
+          onClearFilters={clearFilters}
           showFilter={showFilter}
           onToggleFilter={setShowFilter}
           viewMode={viewMode}
@@ -79,7 +80,6 @@ export default function VehiculosPage() {
             onToggleEstado={handleToggleEstado}
             onVer={openVer}
             onEditar={openEditar}
-            onEliminar={setDeleteId}
           />
         ) : (
           <VehiculosTable
@@ -88,7 +88,6 @@ export default function VehiculosPage() {
             onToggleEstado={handleToggleEstado}
             onVer={openVer}
             onEditar={openEditar}
-            onEliminar={setDeleteId}
           />
         )}
 

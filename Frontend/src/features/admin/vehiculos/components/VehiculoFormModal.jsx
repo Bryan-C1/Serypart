@@ -8,25 +8,8 @@ import {
   getVehicleMakes,
   getVehicleModels,
 } from "../services/vehicleCatalogService";
+import { commonColors, getVehicleColorName, legacyColorHex } from "../services/vehicleColors";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
-
-const commonColors = [
-  { name: "Blanco", hex: "#FFFFFF" },
-  { name: "Negro", hex: "#171717" },
-  { name: "Gris", hex: "#737373" },
-  { name: "Plata", hex: "#C0C0C0" },
-  { name: "Rojo", hex: "#DC2626" },
-  { name: "Azul", hex: "#2563EB" },
-  { name: "Verde", hex: "#16A34A" },
-  { name: "Amarillo", hex: "#EAB308" },
-  { name: "Naranja", hex: "#EA580C" },
-  { name: "Marrón", hex: "#78350F" },
-  { name: "Beige", hex: "#D6C6A5" },
-  { name: "Champagne", hex: "#F7E7CE" },
-  { name: "Vino tinto", hex: "#722F37" },
-  { name: "Azul marino", hex: "#001F3F" },
-];
-const legacyColorHex = Object.fromEntries(commonColors.map(({ name, hex }) => [name, hex]));
 
 function rgbToHex([red, green, blue]) {
   return `#${[red, green, blue].map((channel) => Math.max(0, Math.min(255, Math.round(channel))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
@@ -71,16 +54,6 @@ function hsvToRgb(hue, saturation, value) {
           : section < 5 ? [secondary, 0, chroma]
             : [chroma, 0, secondary];
   return channels.map((channel) => Math.round((channel + offset) * 255));
-}
-
-function closestColorName(hex) {
-  const channels = hex.match(/[A-Fa-f0-9]{2}/g)?.map((channel) => parseInt(channel, 16));
-  if (!channels || channels.length !== 3) return "Color personalizado";
-  return commonColors.reduce((closest, color) => {
-    const candidate = color.hex.match(/[A-Fa-f0-9]{2}/g).map((channel) => parseInt(channel, 16));
-    const distance = channels.reduce((total, value, index) => total + (value - candidate[index]) ** 2, 0);
-    return distance < closest.distance ? { name: color.name, distance } : closest;
-  }, { name: "Color personalizado", distance: Infinity }).name;
 }
 
 function hasSelection(value) {
@@ -338,7 +311,7 @@ export function VehiculoFormModal({
     setForm((current) => ({
       ...current,
       colorHex: draftColor.toUpperCase(),
-      color: closestColorName(draftColor),
+      color: getVehicleColorName(draftColor),
     }));
     setColorPickerOpen(false);
   };

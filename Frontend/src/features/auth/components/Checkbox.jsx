@@ -3,7 +3,7 @@ export function Checkbox({ children, align = "center", id, ...props }) {
   return (
     <label
       htmlFor={id}
-      className={`flex cursor-pointer text-sm ${
+      className={`flex cursor-pointer text-xs ${
         align === "start" ? "items-start gap-3" : "items-center gap-2"
       }`}
     >

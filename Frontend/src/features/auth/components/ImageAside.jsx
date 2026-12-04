@@ -9,7 +9,7 @@ export function ImageAside() {
         alt="Coche deportivo SeryPart"
         className="h-full w-full object-cover"
       />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#dfe5ee]/15 via-transparent to-[#dfe5ee]/5" />
+      <div className="absolute inset-0 bg-gradient-to-r from-[#123b5d]/10 via-transparent to-[#2563eb]/5" />
     </div>
   );
 }

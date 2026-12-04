@@ -4,6 +4,17 @@ const TABLE = 'clientes';
 const PK = 'id_cliente';
 
 async function ensureClientRelationColumns(connection = pool) {
+  const clientLocationColumns = [
+    { column: 'municipio', definition: 'VARCHAR(100) NULL' },
+    { column: 'departamento', definition: 'VARCHAR(100) NULL' },
+  ];
+
+  for (const { column, definition } of clientLocationColumns) {
+    const [columns] = await connection.query(`SHOW COLUMNS FROM ${TABLE} LIKE ?`, [column]);
+    if (columns.length !== 0) continue;
+    await connection.query(`ALTER TABLE ${TABLE} ADD COLUMN ${column} ${definition}`);
+  }
+
   const tables = [
     { table: 'vehiculos', column: 'id_cliente' },
     { table: 'venta', column: 'id_cliente' },
@@ -36,12 +47,12 @@ async function getById(id) {
 
 async function create(data) {
   await ensureClientRelationColumns();
-  const { nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, estado } = data;
+  const { nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, municipio, departamento, estado } = data;
   const [result] = await pool.query(
     `INSERT INTO ${TABLE}
-      (nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, estado)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [nombre, apellido, tipo_documento || null, numero_documento, fecha_registro || null, email || null, telefono || null, direccion || null, estado || 'activo']
+      (nombre, apellido, tipo_documento, numero_documento, fecha_registro, email, telefono, direccion, municipio, departamento, estado)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [nombre, apellido, tipo_documento || null, numero_documento, fecha_registro || null, email || null, telefono || null, direccion || null, municipio || null, departamento || null, estado || 'activo']
   );
   return getById(result.insertId);
 }
@@ -180,12 +191,13 @@ async function annulRelatedRecords(connection, clientId) {
 }
 
 async function update(id, data) {
+  await ensureClientRelationColumns();
   const connection = await pool.getConnection();
-  const fields = ['nombre', 'apellido', 'tipo_documento', 'numero_documento', 'fecha_registro', 'email', 'telefono', 'direccion', 'estado'];
+  const fields = ['nombre', 'apellido', 'tipo_documento', 'numero_documento', 'fecha_registro', 'email', 'telefono', 'direccion', 'municipio', 'departamento', 'estado'];
   try {
     await connection.beginTransaction();
     const [existingRows] = await connection.query(
-      `SELECT estado FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
+      `SELECT estado, numero_documento FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );
     if (existingRows.length === 0) {
@@ -194,7 +206,8 @@ async function update(id, data) {
     }
     if (Object.prototype.hasOwnProperty.call(data, 'numero_documento') && data.numero_documento != null) {
       const numeroDocumento = String(data.numero_documento).trim();
-      if (numeroDocumento) {
+      const currentNumeroDocumento = String(existingRows[0].numero_documento || '').trim();
+      if (numeroDocumento && numeroDocumento !== currentNumeroDocumento) {
         const [duplicateRows] = await connection.query(
           `SELECT ${PK} FROM ${TABLE}
             WHERE TRIM(numero_documento) = ? AND ${PK} <> ?

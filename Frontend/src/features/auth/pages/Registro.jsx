@@ -5,7 +5,6 @@ import { Mail, Lock, User, Phone } from "lucide-react";
 import { AuthLayout } from "../components/AuthLayout";
 import { AuthHeading } from "../components/AuthHeading";
 import { FormSection } from "../components/FormSection";
-import { BackToHomeLink } from "../components/BackToHomeLink";
 import { FeaturesAside } from "../components/FeaturesAside";
 import { TextField } from "../components/TextField";
 import { PasswordField } from "../components/PasswordField";
@@ -90,13 +89,13 @@ export default function Registro() {
   };
 
   return (
-    <AuthLayout aside={<FeaturesAside />} maxWidth="max-w-2xl">
+    <AuthLayout aside={<FeaturesAside />} maxWidth="max-w-2xl" alignContentTop>
       <AuthHeading
         title="Crear Cuenta"
         subtitle="Completa el formulario para registrar tu taller mecánico"
       />
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         <FormSection title="Información Personal" icon={User}>
           <TextField
             id="nombreCompleto"
@@ -131,7 +130,6 @@ export default function Registro() {
             value={values.email}
             onChange={handleChange}
             placeholder="correo@ejemplo.com"
-            hint='Incluye un signo "@"'
             required
             wrapperClassName="md:col-span-2"
           />
@@ -185,12 +183,10 @@ export default function Registro() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         ¿Ya tienes cuenta?{" "}
-        <Link to="/login" className="text-auth-primary hover:underline font-medium">
+        <Link to="/login" className="font-semibold text-[#2563eb] hover:text-[#123b5d] hover:underline">
           Inicia sesión aquí
         </Link>
       </p>
-
-      <BackToHomeLink />
     </AuthLayout>
   );
 }

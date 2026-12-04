@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X, Car } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { estadoLabel } from "../services/vehiculosData";
+import { getVehicleColorName } from "../services/vehicleColors";
 import { getHistorialVehiculo } from "../../agendamiento/services/agendamientoService";
 import {
   estadoClass as estadoCitaClass,
@@ -55,7 +56,7 @@ export function VehiculoDetailModal({ open, vehiculo, onClose, onEditar }) {
     { label: "Cliente", value: vehiculo.nombre_cliente || "—" },
     { label: "Marca", value: vehiculo.marca || "—" },
     { label: "Modelo", value: vehiculo.modelo || "—" },
-    { label: "Color", value: vehiculo.color },
+    { label: "Color", value: getVehicleColorName(vehiculo.color) },
     { label: "Año", value: vehiculo.año },
     { label: "Estado", value: estadoLabel[vehiculo.estado] },
   ];
@@ -100,7 +101,7 @@ export function VehiculoDetailModal({ open, vehiculo, onClose, onEditar }) {
               {fields.map(({ label, value }) => (
                 <div key={label} className="bg-accent/30 rounded-lg p-3">
                   <p className="text-xs text-muted-foreground mb-1">{label}</p>
-                  <p className="font-medium text-sm">{value}</p>
+                  <p className="font-medium text-sm capitalize">{value}</p>
                 </div>
               ))}
             </div>
