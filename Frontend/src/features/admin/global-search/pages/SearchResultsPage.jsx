@@ -1,10 +1,11 @@
 import { ArrowRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { searchAllRecords } from "../services/globalSearchService";
 
 export default function SearchResultsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const query = searchParams.get("q") || "";
   const [results, setResults] = useState([]);
   const [error, setError] = useState("");
@@ -55,7 +56,7 @@ export default function SearchResultsPage() {
       </form>
 
       {query.trim().length >= 2 && <p className="text-sm text-muted-foreground">{results.length} resultados para “{query}”</p>}
-      {error && <p role="alert" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{error} Se muestran los ejemplos locales disponibles.</p>}
+      {error && <p role="alert" className="rounded-lg border border-warning/30 bg-warning/10 p-3 text-sm">{error}</p>}
       {loading ? (
         <p className="py-10 text-center text-muted-foreground">Buscando...</p>
       ) : results.length ? (
@@ -64,7 +65,7 @@ export default function SearchResultsPage() {
             <Link
               key={`${record.type}:${record.id}`}
               to={`/busqueda/detalle/${record.type}/${record.id}`}
-              state={{ record }}
+              state={{ record, from: `${location.pathname}${location.search}${location.hash}` }}
               className="flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:bg-accent/60"
             >
               <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-semibold text-primary">{record.label}</span>

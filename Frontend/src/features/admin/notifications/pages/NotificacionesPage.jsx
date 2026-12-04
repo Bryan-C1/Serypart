@@ -1,14 +1,42 @@
 import { Bell, Search } from "lucide-react";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { notifications } from "../data/notifications";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { getNotifications } from "../services/notificationsService";
 
-const categories = ["Todas", "Principal", "Clientes", "Taller", "Inventario", "Finanzas", "Administración"];
+const categories = ["Todas", "Taller", "Finanzas", "Inventario", "Administración", "Compras"];
 
 export default function NotificacionesPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const [notifications, setNotifications] = useState([]);
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("Todas");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const latest = await getNotifications();
+        if (active) {
+          setNotifications(latest);
+          setError("");
+        }
+      } catch (requestError) {
+        if (active) setError(requestError.message);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   const filteredNotifications = notifications.filter((notification) => {
     const searchableText = `${notification.title} ${notification.message} ${notification.category}`.toLowerCase();
@@ -61,14 +89,22 @@ export default function NotificacionesPage() {
         </p>
       </div>
 
+      {error && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">{error}</p>}
       <div className="space-y-3">
-        {filteredNotifications.length > 0 ? filteredNotifications.map((notification) => {
+        {loading ? (
+          <p role="status" className="rounded-xl border border-border bg-card p-8 text-center text-muted-foreground">
+            Cargando notificaciones...
+          </p>
+        ) : filteredNotifications.length > 0 ? filteredNotifications.map((notification) => {
           const NotificationIcon = notification.icon;
           return (
             <button
               key={notification.id}
               type="button"
-              onClick={() => navigate(notification.path)}
+              onClick={() => {
+                const from = `${location.pathname}${location.search}${location.hash}`;
+                navigate(notification.path, { state: { from } });
+              }}
               className="flex w-full items-start gap-4 rounded-xl border border-border bg-card p-4 text-left transition-colors hover:border-primary/50 hover:bg-accent/50"
             >
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">

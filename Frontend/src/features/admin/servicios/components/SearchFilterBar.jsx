@@ -1,5 +1,4 @@
 import { Search, Filter, ArrowDown, ArrowUp, Download } from "lucide-react";
-import { ViewToggle } from "./ViewToggle";
 import { tiposVehiculo } from "../services/serviciosData";
 
 export function SearchFilterBar({
@@ -7,7 +6,7 @@ export function SearchFilterBar({
   filterCategoria, onFilterCategoriaChange, filterPrecioMin, onFilterPrecioMinChange,
   filterPrecioMax, onFilterPrecioMaxChange,
   sortDirection, onSortDirectionChange, onExport,
-  showFilter, onToggleFilter, onClearFilters, viewMode, onViewModeChange,
+  showFilter, onToggleFilter, onClearFilters,
 }) {
   const hasActiveFilters = searchTerm !== "" || filterEstado !== "todos"
     || filterCategoria !== "todos" || filterPrecioMin !== "" || filterPrecioMax !== ""
@@ -19,7 +18,7 @@ export function SearchFilterBar({
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
         <input
           type="search"
-          placeholder="Filtrar por nombre..."
+          placeholder="Filtrar por nombre o código..."
           value={searchTerm}
           onChange={(e) => onSearchChange(e.target.value)}
           className="w-full pl-10 pr-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
@@ -120,7 +119,6 @@ export function SearchFilterBar({
           <span>Exportar Excel</span>
         </button>
       </div>
-      <ViewToggle viewMode={viewMode} onChange={onViewModeChange} />
     </div>
   );
 }

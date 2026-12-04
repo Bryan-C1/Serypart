@@ -1,17 +1,20 @@
 import { Bell, Moon, Sun, LogOut, User, X, Lock, CheckCircle } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CURRENT_USER_STORAGE_KEY, getCurrentUser, getUserInitials } from "../../../shared/utils/currentUser";
 import { apiRequest, AUTH_TOKEN_STORAGE_KEY } from "../../../shared/services/api";
-import { notifications } from "../notifications/data/notifications";
+import { getNotifications } from "../notifications/services/notificationsService";
 import { GlobalSearch } from "../global-search/components/GlobalSearch";
 import { useTheme } from "../../../hooks/useTheme";
 
 export function Header() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [notificationsError, setNotificationsError] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [profilePreviewOpen, setProfilePreviewOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(getCurrentUser);
@@ -30,6 +33,28 @@ export function Header() {
   const [profileSaved, setProfileSaved] = useState(false);
   const notificationsRef = useRef(null);
   const profileRef = useRef(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadNotifications = async () => {
+      try {
+        const latest = await getNotifications();
+        if (active) {
+          setNotifications(latest);
+          setNotificationsError("");
+        }
+      } catch (error) {
+        if (active) setNotificationsError(error.message);
+      }
+    };
+
+    loadNotifications();
+    const interval = window.setInterval(loadNotifications, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, []);
 
   useEffect(() => {
     const closeOnOutsideClick = (event) => {
@@ -139,11 +164,11 @@ export function Header() {
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
                 <h2 className="font-semibold">Notificaciones</h2>
                 <span className="rounded-full bg-primary/10 px-2 py-1 text-xs font-medium text-primary">
-                  {notifications.length} nuevas
+                  {notifications.length} recientes
                 </span>
               </div>
               <div className="divide-y divide-border">
-                {notifications.map((notification) => {
+                {notifications.slice(0, 4).map((notification) => {
                   const NotificationIcon = notification.icon;
                   return (
                     <button
@@ -151,7 +176,8 @@ export function Header() {
                       type="button"
                       onClick={() => {
                         setNotificationsOpen(false);
-                        navigate(notification.path);
+                        const from = `${location.pathname}${location.search}${location.hash}`;
+                        navigate(notification.path, { state: { from } });
                       }}
                       className="flex w-full gap-3 px-4 py-3 text-left hover:bg-accent transition-colors"
                     >
@@ -166,12 +192,18 @@ export function Header() {
                     </button>
                   );
                 })}
+                {notifications.length === 0 && (
+                  <p className={`px-4 py-5 text-sm ${notificationsError ? "text-destructive" : "text-muted-foreground"}`}>
+                    {notificationsError || "No hay notificaciones recientes."}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setNotificationsOpen(false);
-                  navigate("/notificaciones");
+                  const from = `${location.pathname}${location.search}${location.hash}`;
+                  navigate("/notificaciones", { state: { from } });
                 }}
                 className="w-full border-t border-border px-4 py-3 text-sm font-medium text-primary hover:bg-accent"
               >

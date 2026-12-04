@@ -162,6 +162,7 @@ export default function AgendamientoPage() {
 
       {!loading && (
         <UpcomingAppointmentsTable
+          key={`${filterEstado}:${vehiculoId || ""}:${clienteId || ""}`}
           citas={citasOrdenadas}
           onCitaClick={setCitaDetalle}
           onChangeStatus={handleCambiarEstadoCita}

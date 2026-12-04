@@ -3,6 +3,7 @@ import { CarFront, Plus, Trash2, UserRoundPlus } from "lucide-react";
 import { apiRequest } from "../../../../shared/services/api";
 import { createMetodoPago } from "../services/ventasService";
 import { createCliente } from "../../clientes/services/clientesService";
+import { getHierarchicalServiceOptions, getServiceOptionName } from "../../servicios/services/serviceHierarchy";
 import { useVehiculos } from "../../vehiculos/hooks/useVehiculos";
 import { VehiculoFormModal } from "../../vehiculos/components/VehiculoFormModal";
 import { ModalWrapper } from "./ModalWrapper";
@@ -10,6 +11,8 @@ import { CITAS_UPDATED_EVENT, getCitasGuardadas, getServicioNombre, getUsuarioNo
 import { getAgendamientoCatalogs, getCitas } from "../../agendamiento/services/agendamientoService";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 import { onlyDigits } from "../../../../shared/utils/inputValidation";
+import { MechanicAvailabilityModal } from "../../agendamiento/components/MechanicAvailabilityModal";
+import { getMechanicAvailability, getTotalServiceDurationMinutes } from "../../agendamiento/services/mechanicAvailability";
 
 const inputCls = "w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring";
 
@@ -17,13 +20,14 @@ function filterCitasActivas(citas) {
   return citas.filter((cita) => !["cancelada", "anulada"].includes(String(cita.estado || "").toLowerCase()));
 }
 
-export function FormVenta({ formData, setFormData }) {
+export function FormVenta({ formData, setFormData, allowMechanicAssignment = false }) {
   const [repuestoActual, setRepuestoActual] = useState("");
   const [cantidadRepuestoActual, setCantidadRepuestoActual] = useState(1);
   const [servicioActual, setServicioActual] = useState("");
   const [cantidadServicioActual, setCantidadServicioActual] = useState(1);
   const [citasDisponibles, setCitasDisponibles] = useState(() => filterCitasActivas(getCitasGuardadas()));
   const [citasError, setCitasError] = useState("");
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const [catalogs, setCatalogs] = useState({ clientes: [], vehiculos: [], servicios: [], repuestos: [], metodosPago: [] });
   const [catalogsError, setCatalogsError] = useState("");
   const [catalogsLoading, setCatalogsLoading] = useState(true);
@@ -231,6 +235,29 @@ export function FormVenta({ formData, setFormData }) {
   const serviciosDisponibles = catalogs.servicios.filter(
     (servicio) => String(servicio.estado || "").trim().toLowerCase() === "activo",
   );
+  const opcionesServicio = getHierarchicalServiceOptions(serviciosDisponibles);
+  const serviciosVenta = items
+    .filter((item) => item.id_servicio != null)
+    .map((item) => catalogs.servicios.find((servicio) => Number(servicio.id) === Number(item.id_servicio)))
+    .filter(Boolean);
+  const disponibilidadMecanico = (mecanico) => getMechanicAvailability({
+    mechanic: mecanico,
+    appointments: citasDisponibles,
+    date: formData.cita_fecha,
+    time: formData.cita_hora,
+    services: serviciosVenta,
+    servicesCatalog: catalogs.servicios,
+  });
+  const mecanicosDisponibles = (catalogs.mecanicos || []).filter(
+    (mecanico) => disponibilidadMecanico(mecanico).available,
+  );
+  const mecanicoSeleccionado = (catalogs.mecanicos || []).find(
+    (mecanico) => String(mecanico.id) === String(formData.cita_id_mecanico),
+  );
+  const mecanicoSeleccionadoDisponible = mecanicoSeleccionado
+    ? disponibilidadMecanico(mecanicoSeleccionado).available
+    : false;
+  const duracionServiciosVenta = getTotalServiceDurationMinutes(serviciosVenta);
   const tieneCita = formData.tieneCita !== false;
 
   const handleTieneCitaChange = (hasAppointment) => {
@@ -239,6 +266,7 @@ export function FormVenta({ formData, setFormData }) {
       tieneCita: hasAppointment,
       id_cita: hasAppointment ? prev.id_cita : "",
       cita_estado: hasAppointment ? prev.cita_estado : "programada",
+      cita_id_mecanico: hasAppointment ? prev.cita_id_mecanico : "",
     }));
   };
 
@@ -332,6 +360,7 @@ export function FormVenta({ formData, setFormData }) {
     const precioUnitario = Number(servicio.precio || 0);
     setFormData((prev) => ({
       ...prev,
+      cita_id_mecanico: "",
       items: [
         ...(prev.items || []),
         {
@@ -353,6 +382,7 @@ export function FormVenta({ formData, setFormData }) {
   const handleQuitarItem = (item) => {
     setFormData((prev) => ({
       ...prev,
+      cita_id_mecanico: item.tipo === "servicio" ? "" : prev.cita_id_mecanico,
       items: (prev.items || []).filter((current) =>
         item.tipo === "servicio"
           ? current.id_servicio !== item.id_servicio
@@ -448,12 +478,54 @@ export function FormVenta({ formData, setFormData }) {
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Fecha de la cita *</label>
-              <input type="date" value={formData.cita_fecha ?? ""} onChange={(event) => setFormData((prev) => ({ ...prev, cita_fecha: event.target.value }))} required className={inputCls} />
+              <input type="date" value={formData.cita_fecha ?? ""} onChange={(event) => setFormData((prev) => ({ ...prev, cita_fecha: event.target.value, cita_id_mecanico: "" }))} required className={inputCls} />
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Hora de la cita *</label>
-              <input type="time" value={formData.cita_hora ?? ""} onChange={(event) => setFormData((prev) => ({ ...prev, cita_hora: event.target.value }))} required className={inputCls} />
+              <input type="time" value={formData.cita_hora ?? ""} onChange={(event) => setFormData((prev) => ({ ...prev, cita_hora: event.target.value, cita_id_mecanico: "" }))} required className={inputCls} />
             </div>
+            {allowMechanicAssignment && (
+              <div>
+                <label className="block text-sm font-medium mb-2">Mecánico disponible *</label>
+                <div className="flex items-center gap-2">
+                  <SearchableSelect
+                    value={mecanicoSeleccionadoDisponible ? formData.cita_id_mecanico : ""}
+                    onChange={(event) => setFormData((prev) => ({ ...prev, cita_id_mecanico: event.target.value }))}
+                    required
+                    disabled={catalogsLoading || Boolean(catalogsError) || Boolean(citasError)}
+                    className={`${inputCls} min-w-0 flex-1`}
+                  >
+                    <option value="">Seleccionar mecánico</option>
+                    {mecanicosDisponibles.map((mecanico) => (
+                      <option key={mecanico.id} value={mecanico.id}>
+                        {mecanico.nombre} {mecanico.apellido || ""}
+                      </option>
+                    ))}
+                  </SearchableSelect>
+                  <button
+                    type="button"
+                    onClick={() => setAvailabilityOpen(true)}
+                    disabled={catalogsLoading || Boolean(catalogsError) || Boolean(citasError)}
+                    className="shrink-0 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Ver disponibilidad
+                  </button>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Duración de los servicios: {duracionServiciosVenta == null ? "sin definir" : `${duracionServiciosVenta} min`}
+                </p>
+                {!mecanicoSeleccionadoDisponible && formData.cita_id_mecanico && (
+                  <p role="status" className="mt-1 text-sm text-destructive">
+                    El mecánico seleccionado ya no está disponible en este horario.
+                  </p>
+                )}
+                {mecanicosDisponibles.length === 0 && !formData.cita_id_mecanico && !catalogsLoading && !catalogsError && !citasError && (
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    No hay mecánicos disponibles para este horario y duración.
+                  </p>
+                )}
+              </div>
+            )}
             <div>
               <label className="block text-sm font-medium mb-2">Observaciones</label>
               <textarea value={formData.cita_observaciones ?? ""} onChange={(event) => setFormData((prev) => ({ ...prev, cita_observaciones: event.target.value }))} rows={3} className={`${inputCls} resize-none`} />
@@ -496,7 +568,10 @@ export function FormVenta({ formData, setFormData }) {
       <div className="min-w-0 rounded-lg border border-border p-4">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-base font-semibold">Agregar conceptos</h3>
-          <span className="text-xs text-muted-foreground">{items.length} concepto{items.length !== 1 ? "s" : ""}</span>
+          <span className="text-xs text-muted-foreground">
+            {items.length} concepto{items.length !== 1 ? "s" : ""}
+            {duracionServiciosVenta != null ? ` · ${duracionServiciosVenta} min de servicio` : ""}
+          </span>
         </div>
         <div className="mb-4">
           <label className="block text-sm font-medium mb-2">Servicio</label>
@@ -507,9 +582,19 @@ export function FormVenta({ formData, setFormData }) {
               className={`${inputCls} min-w-0`}
             >
               <option value="">Seleccionar servicio</option>
-              {serviciosDisponibles
+              {opcionesServicio
                 .filter((servicio) => !items.some((item) => item.id_servicio === servicio.id))
-                .map((servicio) => <option key={servicio.id} value={servicio.id}>{servicio.codigo ? `${servicio.codigo} · ` : ""}{servicio.nombre}</option>)}
+                .map((servicio) => (
+                  <option
+                    key={servicio.id}
+                    value={servicio.id}
+                    data-code={servicio.codigo}
+                    data-depth={servicio.optionDepth}
+                    data-name={getServiceOptionName(servicio)}
+                  >
+                    {getServiceOptionName(servicio)}
+                  </option>
+                ))}
             </SearchableSelect>
             <input
               type="number"
@@ -574,9 +659,18 @@ export function FormVenta({ formData, setFormData }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {items.map((it) => (
+                {items.map((it) => {
+                  const servicio = it.id_servicio == null
+                    ? null
+                    : catalogs.servicios.find((item) => Number(item.id) === Number(it.id_servicio));
+                  return (
                   <tr key={`${it.tipo}-${it.id_detalle_venta}`}>
-                    <td className="px-3 py-2">{it.nombre}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {servicio?.codigo && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">{servicio.codigo}</span>}
+                        <span>{servicio ? getServiceOptionName(servicio) : it.nombre}</span>
+                      </div>
+                    </td>
                     <td className="px-3 py-2">{it.cantidad}</td>
                     <td className="px-3 py-2">${Number(it.precio_unitario).toFixed(2)}</td>
                     <td className="px-3 py-2 text-right">${Number(it.subtotal || 0).toFixed(2)}</td>
@@ -586,7 +680,8 @@ export function FormVenta({ formData, setFormData }) {
                       </button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
               <tfoot className="border-t-2 border-border bg-accent/30">
                 <tr>
@@ -655,6 +750,19 @@ export function FormVenta({ formData, setFormData }) {
           </div>
         </form>
       </ModalWrapper>
+    )}
+    {allowMechanicAssignment && (
+      <MechanicAvailabilityModal
+        open={availabilityOpen}
+        onClose={() => setAvailabilityOpen(false)}
+        onSelect={(mecanico) => setFormData((current) => ({ ...current, cita_id_mecanico: String(mecanico.id) }))}
+        mechanics={catalogs.mecanicos || []}
+        appointments={citasDisponibles}
+        date={formData.cita_fecha}
+        time={formData.cita_hora}
+        services={serviciosVenta}
+        servicesCatalog={catalogs.servicios}
+      />
     )}
     {paymentModalOpen && (
       <ModalWrapper title="Registrar método de pago" onClose={() => setPaymentModalOpen(false)}>

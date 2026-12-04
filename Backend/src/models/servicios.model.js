@@ -1,4 +1,8 @@
 const pool = require('../config/db');
+const {
+  formatServiceDuration,
+  getDurationMinutesFromInput,
+} = require('../utils/service-duration');
 
 // Modelo de la tabla `servicios`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -34,9 +38,14 @@ async function getById(id) {
 
 async function create(data) {
   const {
-    nombre, descripcion, precio, duracion_estimada, estado,
+    nombre, descripcion, precio, estado,
     id_tipo_vehiculo, foto,
   } = data;
+  const duracionMinutos = getDurationMinutesFromInput(data);
+  if (duracionMinutos === null) {
+    throw createValidationError('La duración debe ser un valor válido entre 1 y 1440 minutos.');
+  }
+  const duracionEstimada = formatServiceDuration(duracionMinutos);
   const parentId = data.id_servicio_padre == null || data.id_servicio_padre === ''
     ? null
     : Number(data.id_servicio_padre);
@@ -85,10 +94,10 @@ async function create(data) {
 
     const [result] = await connection.query(
       `INSERT INTO ${TABLE}
-        (nombre, descripcion, precio, duracion_estimada, estado, id_tipo_vehiculo, foto, id_servicio_padre, codigo)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (nombre, descripcion, precio, duracion_estimada, duracion_minutos, estado, id_tipo_vehiculo, foto, id_servicio_padre, codigo)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
-        nombre, descripcion, precio, duracion_estimada, estado,
+        nombre, descripcion, precio, duracionEstimada, duracionMinutos, estado,
         id_tipo_vehiculo, foto, parentId, codigo,
       ]
     );
@@ -106,18 +115,68 @@ async function create(data) {
   return getById(serviceId);
 }
 
+async function assertServiceHasNoAssociations(connection, id) {
+  const [rows] = await connection.query(
+    `SELECT
+       EXISTS (SELECT 1 FROM agendamiento WHERE id_servicio = ?) OR
+       EXISTS (SELECT 1 FROM detalle_agendamiento WHERE id_servicio = ?) OR
+       EXISTS (SELECT 1 FROM detalle_venta WHERE id_servicio = ?) OR
+       EXISTS (SELECT 1 FROM trabajos_mecanicos WHERE id_servicio = ?) OR
+       EXISTS (SELECT 1 FROM ${TABLE} WHERE id_servicio_padre = ?) AS tiene_asociaciones`,
+    [id, id, id, id, id]
+  );
+  if (rows[0].tiene_asociaciones) {
+    const error = new Error('No se puede eliminar un servicio que tiene citas, ventas, trabajos de mecánicos o subservicios asociados.');
+    error.status = 409;
+    throw error;
+  }
+}
+
 async function update(id, data) {
-  const { nombre, descripcion, precio, duracion_estimada, estado, id_tipo_vehiculo, foto } = data;
+  const { nombre, descripcion, precio, estado, id_tipo_vehiculo, foto } = data;
+  const hasDurationInput = [data.duracion_minutos, data.duracion_estimada]
+    .some((value) => value != null && String(value).trim() !== '');
+  const values = [nombre, descripcion, precio];
+  let durationColumns = '';
+  if (hasDurationInput) {
+    const duracionMinutos = getDurationMinutesFromInput(data);
+    if (duracionMinutos === null) {
+      throw createValidationError('La duración debe ser un valor válido entre 1 y 1440 minutos.');
+    }
+    durationColumns = ', duracion_estimada = ?, duracion_minutos = ?';
+    values.push(formatServiceDuration(duracionMinutos), duracionMinutos);
+  }
+  values.push(estado, id_tipo_vehiculo, foto, id);
   await pool.query(
-    `UPDATE ${TABLE} SET nombre = ?, descripcion = ?, precio = ?, duracion_estimada = ?, estado = ?, id_tipo_vehiculo = ?, foto = ? WHERE ${PK} = ?`,
-    [nombre, descripcion, precio, duracion_estimada, estado, id_tipo_vehiculo, foto, id]
+    `UPDATE ${TABLE} SET nombre = ?, descripcion = ?, precio = ?${durationColumns}, estado = ?, id_tipo_vehiculo = ?, foto = ? WHERE ${PK} = ?`,
+    values
   );
   return getById(id);
 }
 
 async function remove(id) {
-  const [result] = await pool.query(`DELETE FROM ${TABLE} WHERE ${PK} = ?`, [id]);
-  return result.affectedRows > 0;
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [existingRows] = await connection.query(
+      `SELECT ${PK} FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
+      [id]
+    );
+    if (existingRows.length === 0) {
+      await connection.rollback();
+      return false;
+    }
+
+    await assertServiceHasNoAssociations(connection, id);
+    const [result] = await connection.query(`DELETE FROM ${TABLE} WHERE ${PK} = ?`, [id]);
+    await connection.commit();
+    return result.affectedRows > 0;
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
 }
 
 module.exports = { getAll, getById, create, update, remove };

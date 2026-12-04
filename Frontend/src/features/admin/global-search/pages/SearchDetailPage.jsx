@@ -1,6 +1,6 @@
 import { ArrowLeft, CalendarDays, Car, ChevronDown, ChevronUp, ClipboardList, CreditCard, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { findExampleRecord, getClientProfile, getEntityPath, getExampleClientProfile, getSearchRecord, getVisibleRecordFields } from "../services/globalSearchService";
 
 const labels = {
@@ -220,6 +220,7 @@ function VehicleDetails({ vehicle }) {
 export default function SearchDetailPage() {
   const { type, id } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const [record, setRecord] = useState(null);
   const [ownerProfile, setOwnerProfile] = useState(null);
   const [ownerProfileError, setOwnerProfileError] = useState("");
@@ -284,9 +285,13 @@ export default function SearchDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <Link to={`/busqueda?q=${encodeURIComponent(resultInfo?.title || "")}`} className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline">
-        <ArrowLeft className="h-4 w-4" /> Volver a resultados
-      </Link>
+      <button
+        type="button"
+        onClick={() => navigate(location.state?.from || `/busqueda?q=${encodeURIComponent(resultInfo?.title || "")}`)}
+        className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" /> Volver
+      </button>
       <div>
         <p className="text-sm font-medium text-primary">{resultInfo?.label || typeLabel(type)}</p>
         <h1 className="text-3xl font-semibold">{title}</h1>

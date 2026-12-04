@@ -1,8 +1,15 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { createServicio } from "../../servicios/services/serviciosService";
+import { getHierarchicalServiceOptions, getServiceOptionName } from "../../servicios/services/serviceHierarchy";
 import { reportInvalidField } from "../../../../shared/utils/inputValidation";
+import { convertDurationToMinutes } from "../../../../shared/utils/serviceDuration";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
+import { MechanicAvailabilityModal } from "./MechanicAvailabilityModal";
+import {
+  getMechanicAvailability,
+  getTotalServiceDurationMinutes,
+} from "../services/mechanicAvailability";
 
 const emptyForm = { id_vehiculo: "", id_cliente: "", fecha_cita: "", hora_cita: "", estado: "programada", observaciones: "" };
 
@@ -12,11 +19,16 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
   const [servicioActual, setServicioActual] = useState("");
   const [serviciosDisponibles, setServiciosDisponibles] = useState([]);
   const [mostrarCrearServicio, setMostrarCrearServicio] = useState(false);
-  const [servicioNuevo, setServicioNuevo] = useState({ nombre: "", descripcion: "", precio: "" });
+  const [servicioNuevo, setServicioNuevo] = useState({ nombre: "", descripcion: "", precio: "", duracion_valor: "", duracion_unidad: "minutos" });
   const [error, setError] = useState("");
   const [creandoServicio, setCreandoServicio] = useState(false);
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
   const clientes = catalogs.clientes;
   const vehiculos = catalogs.vehiculos;
+  const duracionNuevaMinutos = convertDurationToMinutes(
+    servicioNuevo.duracion_valor,
+    servicioNuevo.duracion_unidad,
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -28,12 +40,18 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
     setServiciosSeleccionados(serviciosIniciales);
     setServicioActual("");
     setMostrarCrearServicio(false);
-    setServicioNuevo({ nombre: "", descripcion: "", precio: "" });
+    setServicioNuevo({ nombre: "", descripcion: "", precio: "", duracion_valor: "", duracion_unidad: "minutos" });
     setError("");
   }, [open, initialData, initialDate]);
 
   useEffect(() => {
     setServiciosDisponibles(catalogs.servicios);
+    setServiciosSeleccionados((current) => current.map((selectedService) => {
+      const catalogService = catalogs.servicios.find(
+        (service) => Number(service.id) === Number(selectedService.id ?? selectedService.id_servicio),
+      );
+      return catalogService ? { ...selectedService, ...catalogService } : selectedService;
+    }));
   }, [catalogs.servicios]);
 
   useEffect(() => {
@@ -42,7 +60,10 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
 
   const field = (key) => (event) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const handleDateChange = (event) => {
-    setForm((current) => ({ ...current, fecha_cita: event.target.value }));
+    setForm((current) => ({ ...current, fecha_cita: event.target.value, id_mecanico: "" }));
+  };
+  const handleTimeChange = (event) => {
+    setForm((current) => ({ ...current, hora_cita: event.target.value, id_mecanico: "" }));
   };
 
   if (!open) return null;
@@ -53,15 +74,18 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
     if (!servicio) return;
     if (serviciosSeleccionados.some((s) => s.id === servicio.id)) return;
     setServiciosSeleccionados((prev) => [...prev, servicio]);
+    setForm((current) => ({ ...current, id_mecanico: "" }));
     setServicioActual("");
   };
 
   const handleQuitarServicio = (id) => {
     setServiciosSeleccionados((prev) => prev.filter((s) => s.id !== id));
+    setForm((current) => ({ ...current, id_mecanico: "" }));
   };
 
   const handleCrearServicio = async () => {
-    if (!servicioNuevo.nombre.trim() || Number(servicioNuevo.precio) <= 0) return;
+    if (!servicioNuevo.nombre.trim() || Number(servicioNuevo.precio) <= 0
+      || duracionNuevaMinutos === null) return;
     setCreandoServicio(true);
     setError("");
     try {
@@ -69,13 +93,14 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
         nombre: servicioNuevo.nombre.trim(),
         descripcion: servicioNuevo.descripcion.trim(),
         precio: Number(servicioNuevo.precio),
-        duracion_estimada: "",
+        duracion_valor: servicioNuevo.duracion_valor,
+        duracion_unidad: servicioNuevo.duracion_unidad,
         estado: "activo",
         id_tipo_vehiculo: Number(vehiculoSeleccionado?.id_tipo_vehiculo || 1),
       });
       setServiciosDisponibles((current) => [...current, nuevoServicio]);
       setServicioActual(String(nuevoServicio.id));
-      setServicioNuevo({ nombre: "", descripcion: "", precio: "" });
+      setServicioNuevo({ nombre: "", descripcion: "", precio: "", duracion_valor: "", duracion_unidad: "minutos" });
       setMostrarCrearServicio(false);
     } catch (requestError) {
       setError(requestError.message);
@@ -88,6 +113,7 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
     setForm(emptyForm);
     setServiciosSeleccionados([]);
     setServicioActual("");
+    setAvailabilityOpen(false);
     onClose();
   };
 
@@ -102,15 +128,26 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
 
   const vehiculosCliente = vehiculos.filter((vehiculo) => String(vehiculo.id_cliente) === String(form.id_cliente));
   const vehiculoSeleccionado = vehiculos.find((vehicle) => String(vehicle.id) === String(form.id_vehiculo));
-  const mecanicosDisponibles = catalogs.mecanicos.filter((mecanico) => {
-    const ocupado = citas.some((cita) =>
-      String(cita.id_mecanico) === String(mecanico.id)
-      && String(cita.id) !== String(initialData?.id)
-      && !["completada", "cancelada"].includes(cita.estado)
-    );
-    if (ocupado) return false;
-    return mecanico.estado === "activo" || String(mecanico.id) === String(form.id_mecanico);
+  const getDisponibilidadMecanico = (mecanico) => getMechanicAvailability({
+    mechanic: mecanico,
+    appointments: citas,
+    date: form.fecha_cita,
+    time: form.hora_cita,
+    services: serviciosSeleccionados,
+    servicesCatalog: serviciosDisponibles,
+    excludeAppointmentId: initialData?.id,
   });
+  const mecanicosDisponibles = catalogs.mecanicos.filter(
+    (mecanico) => getDisponibilidadMecanico(mecanico).available,
+  );
+  const mecanicoSeleccionado = catalogs.mecanicos.find(
+    (mecanico) => String(mecanico.id) === String(form.id_mecanico),
+  );
+  const mecanicoSeleccionadoDisponible = mecanicoSeleccionado
+    ? getDisponibilidadMecanico(mecanicoSeleccionado).available
+    : false;
+  const duracionTotal = getTotalServiceDurationMinutes(serviciosSeleccionados);
+  const opcionesServicio = getHierarchicalServiceOptions(serviciosDisponibles);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
@@ -121,8 +158,8 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="grid grid-cols-1 gap-6 p-6 md:grid-cols-[minmax(15rem,0.34fr)_minmax(0,1fr)]">
-          <div className="order-2 rounded-lg border border-border p-4 md:order-2 md:col-start-2 md:row-span-3 md:row-start-1">
+        <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-[minmax(15rem,0.7fr)_minmax(0,1.5fr)]">
+          <div className="order-2 rounded-lg border border-border p-4 lg:order-2 lg:col-start-2 lg:row-span-3 lg:row-start-1">
             <div className="mb-2 flex items-center justify-between">
               <label className="block text-sm font-medium">Servicios</label>
               <button type="button" onClick={() => setMostrarCrearServicio(true)} className="text-sm text-primary hover:text-secondary transition-colors">
@@ -138,9 +175,19 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
                 className="min-w-0 w-full px-4 py-2.5 text-base bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
               >
                 <option value="">Seleccionar servicio</option>
-                {serviciosDisponibles
+                {opcionesServicio
                   .filter((servicio) => !serviciosSeleccionados.some((s) => s.id === servicio.id))
-                  .map((servicio) => <option key={servicio.id} value={servicio.id}>{servicio.codigo ? `${servicio.codigo} · ` : ""}{servicio.nombre}</option>)}
+                  .map((servicio) => (
+                    <option
+                      key={servicio.id}
+                      value={servicio.id}
+                      data-code={servicio.codigo}
+                      data-depth={servicio.optionDepth}
+                      data-name={getServiceOptionName(servicio)}
+                    >
+                      {getServiceOptionName(servicio)}
+                    </option>
+                  ))}
               </SearchableSelect>
               <button
                 type="button"
@@ -172,7 +219,12 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
                   <tbody className="divide-y divide-border">
                     {serviciosSeleccionados.map((servicio) => (
                       <tr key={servicio.id}>
-                        <td className="px-3 py-2">{servicio.nombre}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {servicio.codigo && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-semibold text-primary">{servicio.codigo}</span>}
+                            <span>{getServiceOptionName(servicio)}</span>
+                          </div>
+                        </td>
                         <td className="px-3 py-2">{servicio.descripcion || "—"}</td>
                         <td className="px-3 py-2 text-right">
                           <button
@@ -191,12 +243,16 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
                       <td colSpan="2" className="px-3 py-3 text-right font-semibold">Total de servicios</td>
                       <td className="px-3 py-3 text-right font-semibold text-primary">{serviciosSeleccionados.length}</td>
                     </tr>
+                    <tr>
+                      <td colSpan="2" className="px-3 py-2 text-right font-medium">Duración total</td>
+                      <td className="px-3 py-2 text-right">{duracionTotal == null ? "Sin definir" : `${duracionTotal} min`}</td>
+                    </tr>
                   </tfoot>
                 </table>
               </div>
             )}
           </div>
-          <div className="order-1 grid grid-cols-1 gap-4 md:order-1 md:col-start-1 md:row-start-1">
+          <div className="order-1 grid grid-cols-1 gap-4 lg:order-1 lg:col-start-1 lg:row-start-1">
             <h3 className="text-base font-semibold">Datos de la cita</h3>
             <div>
               <label className="block text-sm font-medium mb-2">Cliente</label>
@@ -218,21 +274,39 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Hora de la Cita</label>
-              <input type="time" value={form.hora_cita} onChange={field("hora_cita")} required className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
+              <input type="time" value={form.hora_cita} onChange={handleTimeChange} required className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
             </div>
             <div>
               <label className="block text-sm font-medium mb-2">Mecánico disponible *</label>
-              <SearchableSelect value={form.id_mecanico} onChange={field("id_mecanico")} required disabled={catalogsLoading || Boolean(catalogsError)} placeholder="Seleccionar mecánico" className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring">
-                <option value="">Seleccionar mecánico</option>
-                {mecanicosDisponibles.map((mecanico) => (
-                  <option key={mecanico.id} value={mecanico.id}>
-                    {mecanico.nombre} {mecanico.apellido || ""}
-                  </option>
-                ))}
-              </SearchableSelect>
-              {mecanicosDisponibles.length === 0 && (
+              <div className="flex items-center gap-2">
+                <SearchableSelect value={form.id_mecanico} onChange={field("id_mecanico")} required disabled={catalogsLoading || Boolean(catalogsError)} placeholder="Seleccionar mecánico" className="min-w-0 flex-1 px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring">
+                  <option value="">Seleccionar mecánico</option>
+                  {mecanicosDisponibles.map((mecanico) => (
+                    <option key={mecanico.id} value={mecanico.id}>
+                      {mecanico.nombre} {mecanico.apellido || ""}
+                    </option>
+                  ))}
+                </SearchableSelect>
+                <button
+                  type="button"
+                  onClick={() => setAvailabilityOpen(true)}
+                  disabled={catalogsLoading || Boolean(catalogsError)}
+                  className="shrink-0 rounded-lg border border-border px-3 py-2 text-sm transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  Ver disponibilidad
+                </button>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Duración de los servicios: {duracionTotal == null ? "sin definir" : `${duracionTotal} min`}
+              </p>
+              {!mecanicoSeleccionadoDisponible && form.id_mecanico && (
+                <p role="status" className="mt-1 text-sm text-destructive">
+                  El mecánico seleccionado ya no está disponible en este horario.
+                </p>
+              )}
+              {mecanicosDisponibles.length === 0 && !form.id_mecanico && !catalogsLoading && !catalogsError && (
                 <p className="mt-1 text-sm text-muted-foreground">
-                  No hay mecánicos disponibles. Revisa sus citas pendientes.
+                  No hay mecánicos disponibles para este horario y duración.
                 </p>
               )}
             </div>
@@ -247,7 +321,7 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
             </div>
           </div>
           {vehiculoSeleccionado && (
-            <div className="order-3 grid grid-cols-1 gap-3 rounded-lg border border-border bg-accent/30 p-4 text-sm md:col-start-1 md:row-start-2">
+            <div className="order-3 grid grid-cols-1 gap-3 rounded-lg border border-border bg-accent/30 p-4 text-sm lg:col-start-1 lg:row-start-2">
               <div><span className="text-muted-foreground">Vehículo:</span> <strong>{vehiculoSeleccionado.nombre}</strong></div>
               <div><span className="text-muted-foreground">Placa:</span> <strong>{vehiculoSeleccionado.placa}</strong></div>
               <div><span className="text-muted-foreground">Estado:</span> <strong>{vehiculoSeleccionado.estado}</strong></div>
@@ -257,13 +331,13 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
             </div>
           )}
           {catalogsError && (
-            <div role="alert" className="order-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive md:col-span-2">
+            <div role="alert" className="order-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive lg:col-span-2">
               <span>{catalogsError}</span>
               <button type="button" onClick={onRefreshCatalogs} className="shrink-0 font-medium underline">Reintentar</button>
             </div>
           )}
-          {error && <div role="alert" className="order-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive md:col-span-2">{error}</div>}
-          <div className="order-4 md:col-start-1 md:row-start-3">
+          {error && <div role="alert" className="order-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive lg:col-span-2">{error}</div>}
+          <div className="order-4 lg:col-start-1 lg:row-start-3">
             <label className="block text-sm font-medium mb-2">Observaciones</label>
             <textarea value={form.observaciones} onChange={field("observaciones")} className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" rows={3} placeholder="Observaciones adicionales sobre la cita..."></textarea>
           </div>
@@ -274,7 +348,7 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
           </button>
           <button
             onClick={() => reportInvalidField() && handleProgramar()}
-            disabled={saving || catalogsLoading || serviciosSeleccionados.length === 0 || !form.id_cliente || !form.id_vehiculo || !form.fecha_cita || !form.hora_cita || !form.id_mecanico}
+            disabled={saving || catalogsLoading || serviciosSeleccionados.length === 0 || duracionTotal == null || !form.id_cliente || !form.id_vehiculo || !form.fecha_cita || !form.hora_cita || !form.id_mecanico || !mecanicoSeleccionadoDisponible}
             className="px-6 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {saving ? "Guardando..." : initialData ? "Guardar cambios" : "Programar Cita"}
@@ -304,14 +378,56 @@ export function NewCitaModal({ open, onClose, onSave, initialData, initialDate, 
                 <label className="block text-sm font-medium mb-2">Precio *</label>
                 <input type="number" min="0.01" step="0.01" value={servicioNuevo.precio} onChange={(event) => setServicioNuevo((current) => ({ ...current, precio: event.target.value }))} required className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
               </div>
+              <div>
+                <label className="block text-sm font-medium mb-2">Duración estimada *</label>
+                <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <input
+                    type="number"
+                    min={servicioNuevo.duracion_unidad === "horas" ? "0.01" : "1"}
+                    max={servicioNuevo.duracion_unidad === "horas" ? "24" : "1440"}
+                    step={servicioNuevo.duracion_unidad === "horas" ? "0.01" : "1"}
+                    inputMode="decimal"
+                    value={servicioNuevo.duracion_valor}
+                    onChange={(event) => setServicioNuevo((current) => ({ ...current, duracion_valor: event.target.value }))}
+                    required
+                    className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+                  />
+                  <SearchableSelect
+                    value={servicioNuevo.duracion_unidad}
+                    onChange={(event) => setServicioNuevo((current) => ({ ...current, duracion_unidad: event.target.value }))}
+                    searchable={false}
+                    className="px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring service-select"
+                  >
+                    <option value="minutos">Minutos</option>
+                    <option value="horas">Horas</option>
+                  </SearchableSelect>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {duracionNuevaMinutos == null
+                    ? "Las fracciones de hora deben equivaler a minutos completos."
+                    : `Se guardará como ${duracionNuevaMinutos} minutos.`}
+                </p>
+              </div>
             </div>
             <div className="p-6 border-t border-border flex justify-end gap-3">
               <button type="button" onClick={() => setMostrarCrearServicio(false)} className="px-5 py-2 border border-border rounded-lg hover:bg-accent transition-colors">Cancelar</button>
-              <button type="button" onClick={handleCrearServicio} disabled={creandoServicio || !servicioNuevo.nombre.trim() || Number(servicioNuevo.precio) <= 0} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{creandoServicio ? "Guardando..." : "Guardar servicio"}</button>
+              <button type="button" onClick={handleCrearServicio} disabled={creandoServicio || !servicioNuevo.nombre.trim() || Number(servicioNuevo.precio) <= 0 || duracionNuevaMinutos === null} className="px-5 py-2 bg-primary text-primary-foreground rounded-lg hover:bg-secondary transition-colors disabled:opacity-50 disabled:cursor-not-allowed">{creandoServicio ? "Guardando..." : "Guardar servicio"}</button>
             </div>
           </div>
         </div>
       )}
+      <MechanicAvailabilityModal
+        open={availabilityOpen}
+        onClose={() => setAvailabilityOpen(false)}
+        onSelect={(mecanico) => setForm((current) => ({ ...current, id_mecanico: String(mecanico.id) }))}
+        mechanics={catalogs.mecanicos}
+        appointments={citas}
+        date={form.fecha_cita}
+        time={form.hora_cita}
+        services={serviciosSeleccionados}
+        servicesCatalog={serviciosDisponibles}
+        excludeAppointmentId={initialData?.id}
+      />
     </div>
   );
 }

@@ -1,10 +1,11 @@
 import { ArrowRight, LoaderCircle, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { searchAllRecords } from "../services/globalSearchService";
 
 export function GlobalSearch() {
   const navigate = useNavigate();
+  const location = useLocation();
   const containerRef = useRef(null);
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
@@ -62,7 +63,8 @@ export function GlobalSearch() {
 
   const openRecord = (record) => {
     setFocused(false);
-    navigate(`/busqueda/detalle/${record.type}/${record.id}`, { state: { record } });
+    const from = `${location.pathname}${location.search}${location.hash}`;
+    navigate(`/busqueda/detalle/${record.type}/${record.id}`, { state: { record, from } });
   };
 
   return (

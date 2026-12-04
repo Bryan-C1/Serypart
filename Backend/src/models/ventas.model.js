@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const { addVehicleHistory } = require('../services/vehicle-history.service');
+const { addNotification } = require('../services/notifications.service');
 
 // Modelo de la tabla `venta`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -311,6 +312,13 @@ async function create(data) {
       await insertServiceItems(connection, saleId, serviceItems);
     }
     if (estado === 'pagada') await addSaleHistory(connection, saleId, id_cliente, fecha_venta);
+    await addNotification(connection, {
+      type: 'ventas',
+      recordId: saleId,
+      title: 'Nueva venta registrada',
+      message: `Venta #${saleId} · Total: $${Number(total).toFixed(2)}`,
+      category: 'Finanzas',
+    });
     await connection.commit();
   } catch (error) {
     await connection.rollback();

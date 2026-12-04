@@ -3,7 +3,7 @@ import { emptyForm } from "../services/ventasData";
 import { createCita } from "../../agendamiento/services/agendamientoService";
 import { createVenta, getMetodosPago, getVentas, updateVenta } from "../services/ventasService";
 
-const itemsPerPage = 8;
+const itemsPerPage = 5;
 
 function hasValue(value) {
   return value !== null && value !== undefined && String(value).trim() !== "";
@@ -124,10 +124,15 @@ export function useVentas() {
         setError("Agrega al menos un servicio para crear una cita.");
         return;
       }
+      if (!hasValue(formData.cita_id_mecanico)) {
+        setError("Selecciona un mecánico disponible para crear la cita.");
+        return;
+      }
       try {
         const cita = await createCita({
           id_vehiculo: Number(formData.cita_id_vehiculo),
           id_cliente: Number(formData.id_cliente),
+          id_mecanico: Number(formData.cita_id_mecanico),
           fecha_cita: formData.cita_fecha,
           hora_cita: formData.cita_hora,
           estado: "programada",
