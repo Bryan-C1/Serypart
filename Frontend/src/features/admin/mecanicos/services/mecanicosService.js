@@ -95,9 +95,9 @@ export async function deleteMecanico(id) {
     mecanicosCache = mecanicosCache.filter((item) => item.id !== Number(id));
     return result.action;
   }
-  if (result?.action === "annulled") {
+  if (result?.action === "deactivated") {
     mecanicosCache = mecanicosCache.map((item) => (
-      item.id === Number(id) ? { ...item, estado: "anulado" } : item
+      item.id === Number(id) ? { ...item, estado: "inactivo" } : item
     ));
     return result.action;
   }

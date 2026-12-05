@@ -144,7 +144,7 @@ export default function MecanicosPage() {
             <div>
               <p className="font-medium">¿Deseas eliminar a {selectedMecanico.nombre}?</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Si tiene citas, asistencias o trabajos asociados, no se eliminará: se conservará como anulado.
+                Si tiene horarios, ventas, citas, asistencias o trabajos asociados, se inactivará en lugar de eliminarse.
               </p>
             </div>
           </div>

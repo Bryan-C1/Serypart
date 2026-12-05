@@ -94,8 +94,8 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                     <button
                       onClick={() => onEliminar(m)}
                       className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                      title="Eliminar si no tiene registros asociados; de lo contrario, anular"
-                      aria-label={`Eliminar o anular a ${m.nombre}`}
+                      title="Eliminar si no tiene registros asociados; de lo contrario, inactivar"
+                      aria-label={`Eliminar o inactivar a ${m.nombre}`}
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

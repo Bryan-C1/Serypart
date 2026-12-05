@@ -57,9 +57,11 @@ test('removes a mechanic only when there are no associated records', async (t) =
   const unassociatedModel = loadModelWithPool(unassociated.pool);
   assert.deepEqual(await unassociatedModel.remove(7), { action: 'deleted' });
   const associationQuery = unassociated.queries.find((sql) => sql.includes('mechanic_associations'));
+  assert.match(associationQuery, /FROM horario WHERE id_usuario = \?/);
   assert.match(associationQuery, /FROM agendamiento/);
   assert.match(associationQuery, /FROM asistencias_mecanicos/);
   assert.match(associationQuery, /FROM trabajos_mecanicos/);
+  assert.match(associationQuery, /FROM venta v\s+JOIN agendamiento a/);
   assert.ok(unassociated.queries.some((sql) => sql.includes('DELETE FROM mecanicos')));
   assert.ok(unassociated.queries.some((sql) => sql.includes("estado = 'inactivo'")));
   assert.equal(unassociated.wasCommitted(), true);
@@ -67,9 +69,9 @@ test('removes a mechanic only when there are no associated records', async (t) =
 
   const associated = createPool([{ id: 11 }]);
   const associatedModel = loadModelWithPool(associated.pool);
-  assert.deepEqual(await associatedModel.remove(7), { action: 'annulled' });
+  assert.deepEqual(await associatedModel.remove(7), { action: 'deactivated' });
   assert.equal(associated.queries.some((sql) => sql.includes('DELETE FROM mecanicos')), false);
-  assert.ok(associated.queries.some((sql) => sql.includes("estado = 'anulado'")));
+  assert.ok(associated.queries.some((sql) => sql.includes("estado = 'inactivo'")));
   assert.equal(associated.wasCommitted(), true);
   assert.equal(associated.wasRolledBack(), false);
 });

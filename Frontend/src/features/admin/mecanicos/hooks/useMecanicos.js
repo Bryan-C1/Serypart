@@ -232,17 +232,17 @@ export function useMecanicos() {
     const action = await runMutation(() => deleteMecanico(selectedMecanico.id));
     if (!action) return;
 
-    if (action === "annulled") {
+    if (action === "deactivated") {
       setMecanicos((current) => current.map((mecanico) => (
-        mecanico.id === selectedMecanico.id ? { ...mecanico, estado: "anulado" } : mecanico
+        mecanico.id === selectedMecanico.id ? { ...mecanico, estado: "inactivo" } : mecanico
       )));
-      setSuccessMessage("El mecánico tiene registros asociados; se anuló en lugar de eliminarlo.");
+      setSuccessMessage("El mecánico fue inactivado porque tiene procesos asociados.");
     } else {
       setMecanicos((current) => current.filter((mecanico) => mecanico.id !== selectedMecanico.id));
       if (paginatedMecanicos.length === 1 && currentPage > 1) {
         setCurrentPage((page) => page - 1);
       }
-      setSuccessMessage("El mecánico se eliminó correctamente.");
+      setSuccessMessage("El mecánico fue eliminado correctamente.");
     }
 
     setShowDeleteModal(false);

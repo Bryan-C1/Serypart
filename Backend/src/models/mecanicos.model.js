@@ -253,22 +253,29 @@ async function remove(id) {
     const userId = mechanics[0].id_usuario;
     const [associations] = await connection.query(
       `SELECT id FROM (
+         SELECT id_horario AS id FROM horario WHERE id_usuario = ?
+       UNION ALL
          SELECT id_agendamiento AS id FROM agendamiento WHERE id_mecanico = ?
        UNION ALL
          SELECT id_asistencia AS id FROM asistencias_mecanicos WHERE id_mecanico = ?
        UNION ALL
          SELECT id_trabajo AS id FROM trabajos_mecanicos WHERE id_mecanico = ?
+       UNION ALL
+         SELECT v.id_venta AS id
+           FROM venta v
+           JOIN agendamiento a ON a.id_agendamiento = v.id_agendamiento
+          WHERE a.id_mecanico = ?
        ) AS mechanic_associations
        LIMIT 1`,
-      [id, id, id]
+      [userId, id, id, id, id]
     );
     if (associations.length > 0) {
       await connection.query(
-        "UPDATE usuarios SET estado = 'anulado' WHERE id_usuario = ?",
+        "UPDATE usuarios SET estado = 'inactivo' WHERE id_usuario = ?",
         [userId]
       );
       await connection.commit();
-      return { action: 'annulled' };
+      return { action: 'deactivated' };
     }
     await connection.query(`DELETE FROM ${TABLE} WHERE ${PK} = ?`, [id]);
     await connection.query("UPDATE usuarios SET estado = 'inactivo' WHERE id_usuario = ?", [userId]);
