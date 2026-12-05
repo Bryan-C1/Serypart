@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { initialRoles, emptyForm, permisosVacios } from "../Services/rolesData";
+import { useCallback, useEffect, useState } from "react";
+import { emptyForm, permisosVacios } from "../Services/rolesData";
+import { createRole, getRoles } from "../Services/rolesService";
 
 const itemsPerPage = 5;
 
 export function useRoles() {
-  const [roles, setRoles] = useState(initialRoles);
+  const [roles, setRoles] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [showFilters, setShowFilters] = useState(false);
@@ -18,6 +19,21 @@ export function useRoles() {
 
   const [selectedRole, setSelectedRole] = useState(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [error, setError] = useState("");
+
+  const loadRoles = useCallback(async () => {
+    setError("");
+    try {
+      setRoles(await getRoles());
+    } catch (requestError) {
+      setError(requestError.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadRoles();
+  }, [loadRoles]);
+  
 
   const filteredRoles = roles.filter((r) => {
     const matchSearch =
@@ -84,11 +100,31 @@ export function useRoles() {
     setShowModal(true);
   };
 
-  const handleGuardarNuevo = () => {
+  const handleGuardarNuevo = async () => {
     if (!formData.nombre.trim()) return;
-    const newId = roles.length ? Math.max(...roles.map((r) => r.id)) + 1 : 1;
-    setRoles([...roles, { ...formData, id: newId }]);
-    setShowModal(false);
+
+    setError("");
+    try {
+      const createdRole = await createRole(formData);
+      const updatedRoles = await getRoles();
+      setRoles(updatedRoles);
+
+      setSearchTerm("");
+      setFilterEstado("todos");
+      setSortBy("nombre-asc");
+
+      const visibleRoles = updatedRoles
+        .filter((role) => role.estado !== "anulado")
+        .sort((a, b) => a.nombre.localeCompare(b.nombre));
+      const roleIndex = visibleRoles.findIndex(
+        (role) => role.id === createdRole.id
+      );
+
+      setCurrentPage(Math.floor(Math.max(roleIndex, 0) / itemsPerPage) + 1);
+      setShowModal(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   const handleVerDetalles = (role) => {
@@ -171,7 +207,7 @@ export function useRoles() {
   };
 
   return {
-    searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedRoles, paginatedRoles, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
