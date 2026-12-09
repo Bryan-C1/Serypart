@@ -64,6 +64,7 @@ export function getPeriodRange(view, anchorDate) {
 
 export function movePeriodDate(view, anchorDate, amount) {
   const date = parseLocalDate(anchorDate) || new Date();
+  date.setDate(1);
   if (view === "quarter") date.setMonth(date.getMonth() + amount * 3);
   else if (view === "year") date.setFullYear(date.getFullYear() + amount);
   else date.setMonth(date.getMonth() + amount);
