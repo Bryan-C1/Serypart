@@ -117,7 +117,7 @@ test('updates a mechanic status without requiring a profile update', async (t) =
   await assert.rejects(() => model.updateStatus(7, 'estado-invalido'), /estado del mecánico no es válido/);
 });
 
-test('persists mechanic department, city, and Antioquia region', async (t) => {
+test('persists department on the user and city and Antioquia region on the mechanic', async (t) => {
   const previousDatabaseModule = require.cache[databasePath];
   const previousModelModule = require.cache[modelPath];
   t.after(() => {
@@ -128,9 +128,11 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   });
 
   let insertedMechanicValues;
+  let insertedMechanicSql;
   let insertedUserValues;
   let updatedUserValues;
   let updatedMechanicValues;
+  let updatedMechanicSql;
   const connection = {
     async beginTransaction() {},
     async commit() {},
@@ -144,6 +146,7 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
       }
       if (sql.includes('SELECT COALESCE(MAX')) return [[{ next_id: 8 }]];
       if (sql.includes('INSERT INTO mecanicos')) {
+        insertedMechanicSql = sql;
         insertedMechanicValues = values;
         return [{ affectedRows: 1 }];
       }
@@ -153,6 +156,7 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
         return [{ affectedRows: 1 }];
       }
       if (sql.includes('UPDATE mecanicos SET')) {
+        updatedMechanicSql = sql;
         updatedMechanicValues = values;
         return [{ affectedRows: 1 }];
       }
@@ -169,7 +173,7 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
         return [[{
           id_mecanico: 8,
           id_usuario: 42,
-          departamento: 'Caldas',
+          departamento_usuario: 'Caldas',
           ciudad: 'Manizales',
           region_antioquia: null,
         }]];
@@ -194,10 +198,10 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   await model.create(profile);
   assert.deepEqual(insertedUserValues.slice(-2), ['Medellín', 'Antioquia']);
   assert.deepEqual(insertedMechanicValues.slice(4), [
-    'Antioquia',
     'Medellín',
     'Valle de Aburrá',
   ]);
+  assert.doesNotMatch(insertedMechanicSql, /departamento/);
 
   await model.update(8, {
     ...profile,
@@ -209,9 +213,9 @@ test('persists mechanic department, city, and Antioquia region', async (t) => {
   assert.deepEqual(updatedMechanicValues, [
     'General',
     'Completo',
-    'Caldas',
     'Manizales',
     null,
     8,
   ]);
+  assert.doesNotMatch(updatedMechanicSql, /departamento/);
 });
