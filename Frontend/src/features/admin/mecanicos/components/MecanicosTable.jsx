@@ -8,17 +8,19 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
   ];
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[1100px] table-fixed">
+      <table className="w-full min-w-[1400px] table-fixed">
         <colgroup>
-          <col className="w-[12%]" />
-          <col className="w-[14%]" />
-          <col className="w-[9%]" />
-          <col className="w-[9%]" />
-          <col className="w-[12%]" />
-          <col className="w-[13%]" />
           <col className="w-[11%]" />
+          <col className="w-[12%]" />
+          <col className="w-[8%]" />
+          <col className="w-[8%]" />
           <col className="w-[10%]" />
-          <col className="w-[10%]" />
+          <col className="w-[12%]" />
+          <col className="w-[8%]" />
+          <col className="w-[8%]" />
+          <col className="w-[9%]" />
+          <col className="w-[7%]" />
+          <col className="w-[7%]" />
         </colgroup>
         <thead className="border-b border-border">
           <tr>
@@ -28,6 +30,8 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
             <th className="px-2 pb-3 text-center align-middle font-medium">Apellido</th>
             <th className="px-2 pb-3 text-center align-middle font-medium">Teléfono</th>
             <th className="px-2 pb-3 text-center align-middle font-medium">Dirección</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Municipio</th>
+            <th className="px-2 pb-3 text-center align-middle font-medium">Departamento</th>
             <th className="px-2 pb-3 text-center align-middle font-medium">Especialidad</th>
             <th className="px-2 pb-3 text-center align-middle font-medium">Estado</th>
             <th className="px-2 pb-3 text-center align-middle font-medium">Acciones</th>
@@ -36,7 +40,7 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
         <tbody className="divide-y divide-border">
           {mecanicos.length === 0 ? (
             <tr>
-              <td colSpan={9} className="py-10 text-center text-muted-foreground">No se encontraron mecánicos</td>
+              <td colSpan={11} className="py-10 text-center text-muted-foreground">No se encontraron mecánicos</td>
             </tr>
           ) : (
             mecanicos.map((m) => (
@@ -52,18 +56,13 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                   </div>
                 </td>
                 <td className="px-2 py-4 text-center text-sm">
-                  <div className="flex flex-col items-center gap-1">
-                    <div className="flex items-center justify-center gap-1">
-                      <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
-                      <span className="capitalize">{m.direccion || "—"}</span>
-                    </div>
-                    {m.ciudad && (
-                      <span className="text-xs text-muted-foreground capitalize">
-                        {m.ciudad}
-                      </span>
-                    )}
+                  <div className="flex items-center justify-center gap-1">
+                    <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    <span className="capitalize">{m.direccion || "—"}</span>
                   </div>
                 </td>
+                <td className="px-2 py-4 text-center text-sm capitalize">{m.ciudad || "—"}</td>
+                <td className="px-2 py-4 text-center text-sm capitalize">{m.departamento || "—"}</td>
                 <td className="px-2 py-4 text-center text-sm">{m.especialidad || "—"}</td>
                 <td className="px-2 py-4 text-center">
                   <div className="flex justify-center" onClick={(event) => event.stopPropagation()}>
