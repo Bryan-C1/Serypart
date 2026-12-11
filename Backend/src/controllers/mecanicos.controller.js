@@ -28,12 +28,20 @@ async function update(req, res, next) {
   } catch (err) { next(err); }
 }
 
-async function remove(req, res, next) {
+async function updateStatus(req, res, next) {
   try {
-    const deleted = await MecanicosModel.remove(req.params.id);
-    if (!deleted) return res.status(404).json({ message: 'No encontrado' });
-    res.status(204).send();
+    const row = await MecanicosModel.updateStatus(req.params.id, req.body.estado);
+    if (!row) return res.status(404).json({ message: 'No encontrado' });
+    res.json(row);
   } catch (err) { next(err); }
 }
 
-module.exports = { getAll, getById, create, update, remove };
+async function remove(req, res, next) {
+  try {
+    const result = await MecanicosModel.remove(req.params.id);
+    if (!result) return res.status(404).json({ message: 'No encontrado' });
+    res.json(result);
+  } catch (err) { next(err); }
+}
+
+module.exports = { getAll, getById, create, update, updateStatus, remove };
