@@ -57,11 +57,9 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                       <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
                       <span className="capitalize">{m.direccion || "—"}</span>
                     </div>
-                    {(m.ciudad || m.departamento) && (
+                    {m.ciudad && (
                       <span className="text-xs text-muted-foreground capitalize">
-                        {m.ciudad && m.departamento
-                          ? `${m.ciudad} - ${m.departamento}`
-                          : m.ciudad || m.departamento}
+                        {m.ciudad}
                       </span>
                     )}
                   </div>
