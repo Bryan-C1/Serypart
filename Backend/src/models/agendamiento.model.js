@@ -201,6 +201,29 @@ async function validateAppointmentSchedule(
   );
 }
 
+async function validateMechanicAttendance(connection, mechanicId, date, time) {
+  const [rows] = await connection.query(
+    `SELECT TIME_FORMAT(hora_inicio, '%H:%i') AS hora_inicio,
+            TIME_FORMAT(hora_fin, '%H:%i') AS hora_fin
+       FROM asistencias_mecanicos
+      WHERE id_mecanico = ? AND fecha = ?`,
+    [mechanicId, date]
+  );
+  if (rows.length === 0) {
+    const error = new Error('El mecánico no tiene asistencia registrada para la fecha seleccionada.');
+    error.status = 409;
+    throw error;
+  }
+  const appointmentTime = String(time || '').slice(0, 5);
+  if (appointmentTime < rows[0].hora_inicio || appointmentTime >= rows[0].hora_fin) {
+    const error = new Error(
+      `La hora de la cita debe estar dentro de la asistencia del mecánico (${rows[0].hora_inicio}–${rows[0].hora_fin}).`
+    );
+    error.status = 409;
+    throw error;
+  }
+}
+
 async function addAppointmentHistory(connection, appointmentId, vehicleId, date) {
   const [services] = await connection.query(
     `SELECT GROUP_CONCAT(s.nombre ORDER BY da.id_detalle_agendamiento SEPARATOR ', ') AS nombres
@@ -430,6 +453,7 @@ async function create(data) {
       await validateAppointmentSchedule(
         connection, mechanicId, data.fecha_cita, data.hora_cita, serviceIds
       );
+      await validateMechanicAttendance(connection, mechanicId, data.fecha_cita, data.hora_cita);
     }
     const [result] = await connection.query(
       `INSERT INTO ${TABLE} (id_servicio, id_vehiculo, id_usuario, id_cliente, id_mecanico, fecha_cita, hora_cita, estado, motivo_anulacion, observaciones, fecha_registro) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -507,6 +531,15 @@ async function update(id, data) {
         serviceIds,
         id
       );
+      const scheduleChanged = Number(targetMechanicId) !== Number(existingAppointment.id_mecanico)
+        || data.fecha_cita !== existingAppointment.fecha_cita
+        || String(data.hora_cita || '').slice(0, 5) !== existingAppointment.hora_cita;
+      const wasInactive = ['completada', 'cancelada'].includes(
+        String(existingAppointment.estado || '').toLowerCase()
+      );
+      if (scheduleChanged || wasInactive) {
+        await validateMechanicAttendance(connection, targetMechanicId, data.fecha_cita, data.hora_cita);
+      }
     }
     await connection.query(
       `UPDATE ${TABLE} SET id_servicio = ?, id_vehiculo = ?, id_usuario = ?, id_cliente = ?, id_mecanico = COALESCE(?, id_mecanico), fecha_cita = ?, hora_cita = ?, estado = ?, motivo_anulacion = ?, observaciones = ?, fecha_registro = ? WHERE ${PK} = ?`,

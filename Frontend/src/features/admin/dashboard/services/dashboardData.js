@@ -1,10 +1,11 @@
-import { Users, Car, Wrench, DollarSign } from "lucide-react";
+import { Users, Car, Wrench, DollarSign, Receipt } from "lucide-react";
 
 export const stats = [
   { name: "Clientes del período", metric: "clientes", icon: Users, color: "bg-blue-500" },
   { name: "Vehículos del período", metric: "vehiculos", icon: Car, color: "bg-green-500" },
   { name: "Servicios del período", metric: "servicios", icon: Wrench, color: "bg-primary" },
   { name: "Ventas del período", metric: "ventas", icon: DollarSign, color: "bg-warning" },
+  { name: "Valor liquidado", metric: "liquidado", icon: Receipt, color: "bg-emerald-500" },
 ];
 
 export const COLORS = ["var(--primary)", "var(--success)", "var(--danger)", "var(--text-muted)"];

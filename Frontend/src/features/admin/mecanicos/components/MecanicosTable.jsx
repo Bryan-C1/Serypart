@@ -1,7 +1,7 @@
-import { Phone, MapPin, Eye, Edit, Ban, ClipboardCheck } from "lucide-react";
+import { Phone, MapPin, Eye, Edit, ClipboardCheck, Trash2, Check } from "lucide-react";
 import { activeInactiveStatusOptions, annulledStatusOption, EntityStatusSelect } from "../../components/EntityStatusSelect";
 
-export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEditar, onAnular, onActividad }) {
+export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEditar, onEliminar, onReactivar, onActividad }) {
   const mechanicStatusOptions = [
     ...activeInactiveStatusOptions,
     { value: "vacaciones", label: "Vacaciones", className: "bg-warning/10 text-warning" },
@@ -72,9 +72,10 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                     <EntityStatusSelect
                       value={m.estado}
                       options={m.estado === "anulado"
-                        ? [activeInactiveStatusOptions[0], annulledStatusOption]
+                        ? [annulledStatusOption]
                         : [...mechanicStatusOptions, annulledStatusOption]}
                       ariaLabel={`Estado del mecánico ${m.nombre}`}
+                      disabled={m.estado === "anulado"}
                       onChange={(estado) => onToggleEstado(m, estado)}
                     />
                   </div>
@@ -90,9 +91,24 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                     <button onClick={() => onEditar(m)} className="p-2 hover:bg-accent rounded-lg transition-colors" title="Editar">
                       <Edit className="w-4 h-4" />
                     </button>
-                    {m.estado !== "anulado" && <button onClick={() => onAnular(m)} className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors" title="Anular">
-                      <Ban className="w-4 h-4" />
-                    </button>}
+                    <button
+                      onClick={() => onEliminar(m)}
+                      className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
+                      title="Eliminar si no tiene registros asociados; de lo contrario, inactivar"
+                      aria-label={`Eliminar o inactivar a ${m.nombre}`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                    {m.estado === "anulado" && (
+                      <button
+                        onClick={() => onReactivar(m)}
+                        className="p-2 rounded-lg text-success transition-colors hover:bg-success/10"
+                        title="Reactivar"
+                        aria-label={`Reactivar a ${m.nombre}`}
+                      >
+                        <Check className="w-4 h-4" />
+                      </button>
+                    )}
                   </div>
                 </td>
               </tr>
