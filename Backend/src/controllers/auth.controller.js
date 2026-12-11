@@ -2,6 +2,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const { getJwtSecret } = require('../config/jwt-secret');
+const { getRolePermissions } = require('../utils/rolePermissions');
 
 function normalizePasswordHash(value) {
   if (Buffer.isBuffer(value)) return value.toString('utf8');
@@ -82,7 +83,7 @@ async function login(req, res, next) {
     usuario.rol = usuario.id_rol ? {
       id_rol: usuario.id_rol,
       nombre: usuario.rol_nombre,
-      permisos: typeof usuario.rol_permisos === 'string' ? JSON.parse(usuario.rol_permisos) : (usuario.rol_permisos || {}),
+      permisos: getRolePermissions(usuario.rol_nombre, usuario.rol_permisos, usuario.email),
     } : null;
     delete usuario.rol_nombre;
     delete usuario.rol_permisos;

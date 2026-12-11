@@ -1,4 +1,9 @@
 const pool = require('../config/db');
+const {
+  getFullPermissions,
+  getRolePermissions,
+  isAdministrator,
+} = require('../utils/rolePermissions');
 
 // Modelo de la tabla `roles`: todas las queries están aquí, explícitas, sin abstracción genérica.
 
@@ -9,7 +14,17 @@ function parseRole(row) {
   if (!row) return row;
   return {
     ...row,
-    permisos: typeof row.permisos === 'string' ? JSON.parse(row.permisos) : (row.permisos || {}),
+    permisos: getRolePermissions(row.nombre, row.permisos),
+  };
+}
+
+function getRoleData(data, existingRole) {
+  const isAdmin = isAdministrator(existingRole?.nombre) || isAdministrator(data.nombre);
+  return {
+    ...data,
+    nombre: isAdministrator(existingRole?.nombre) ? existingRole.nombre : data.nombre,
+    permisos: isAdmin ? getFullPermissions() : (data.permisos || {}),
+    estado: isAdmin ? 'activo' : (data.estado || 'activo'),
   };
 }
 
@@ -24,7 +39,7 @@ async function getById(id) {
 }
 
 async function create(data) {
-  const { nombre, descripcion, permisos, estado } = data;
+  const { nombre, descripcion, permisos, estado } = getRoleData(data);
   const [result] = await pool.query(
     `INSERT INTO ${TABLE} (nombre, descripcion, permisos, estado) VALUES (?, ?, ?, ?)`,
     [nombre, descripcion, JSON.stringify(permisos || {}), estado || 'activo']
@@ -33,7 +48,9 @@ async function create(data) {
 }
 
 async function update(id, data) {
-  const { nombre, descripcion, permisos, estado } = data;
+  const existingRole = await getById(id);
+  if (!existingRole) return null;
+  const { nombre, descripcion, permisos, estado } = getRoleData(data, existingRole);
   await pool.query(
     `UPDATE ${TABLE} SET nombre = ?, descripcion = ?, permisos = ?, estado = ? WHERE ${PK} = ?`,
     [nombre, descripcion, JSON.stringify(permisos || {}), estado || 'activo', id]

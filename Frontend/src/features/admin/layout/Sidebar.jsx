@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import logoDark from "../../../assets/LogoSeryN.png";
-import { getCurrentUser, getUserInitials } from "../../../shared/utils/currentUser";
+import { getCurrentUser, getUserInitials, hasPermission } from "../../../shared/utils/currentUser";
 import { CustomScrollbar } from "../../../shared/ui/CustomScrollbar";
 
 const navigationGroups = [
@@ -33,41 +33,41 @@ const navigationGroups = [
     label: "Clientes",
     icon: Users,
     items: [
-      { name: "Clientes", path: "/clientes", icon: Users },
-      { name: "Vehículos", path: "/vehiculos", icon: Car },
+      { name: "Clientes", path: "/clientes", icon: Users, module: "clientes" },
+      { name: "Vehículos", path: "/vehiculos", icon: Car, module: "vehiculos" },
     ],
   },
   {
     label: "Taller",
     icon: Wrench,
     items: [
-      { name: "Servicios", path: "/servicios", icon: Wrench },
-      { name: "Mecánicos", path: "/mecanicos", icon: UserCog },
-      { name: "Agendamiento", path: "/agendamiento", icon: Calendar },
+      { name: "Servicios", path: "/servicios", icon: Wrench, module: "servicios" },
+      { name: "Mecánicos", path: "/mecanicos", icon: UserCog, module: "mecanicos" },
+      { name: "Agendamiento", path: "/agendamiento", icon: Calendar, module: "agendamiento" },
     ],
   },
   {
     label: "Inventario",
     icon: Package,
     items: [
-      { name: "Repuestos", path: "/repuestos", icon: Package },
-      { name: "Compras", path: "/compras", icon: ShoppingCart },
-      { name: "Proveedores", path: "/proveedores", icon: Truck },
+      { name: "Repuestos", path: "/repuestos", icon: Package, module: "repuestos" },
+      { name: "Compras", path: "/compras", icon: ShoppingCart, module: "compras" },
+      { name: "Proveedores", path: "/proveedores", icon: Truck, module: "proveedores" },
     ],
   },
   {
     label: "Finanzas",
     icon: DollarSign,
     items: [
-      { name: "Ventas", path: "/ventas", icon: DollarSign },
+      { name: "Ventas", path: "/ventas", icon: DollarSign, module: "ventas" },
     ],
   },
   {
     label: "Administración",
     icon: ShieldCheck,
     items: [
-      { name: "Roles", path: "/roles", icon: ShieldCheck },
-      { name: "Usuarios", path: "/usuarios", icon: UserCircle },
+      { name: "Roles", path: "/roles", icon: ShieldCheck, module: "roles" },
+      { name: "Usuarios", path: "/usuarios", icon: UserCircle, module: "usuarios" },
     ],
   },
 ];
@@ -83,6 +83,12 @@ export function Sidebar() {
   const [isCollapsed, setIsCollapsed] = useState(() => window.matchMedia("(max-width: 767px)").matches);
   const [currentUser] = useState(getCurrentUser);
   const userEmail = currentUser?.email || "admin@serypart.com";
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => !item.module || hasPermission(item.module, "ver", currentUser)),
+    }))
+    .filter((group) => group.items.length > 0);
   const [openGroups, setOpenGroups] = useState(() => {
     const active = groupContainingPath(location.pathname);
     return active ? [active] : [];
@@ -135,7 +141,7 @@ export function Sidebar() {
       <div className="relative flex-1 min-h-0">
       <nav ref={navRef} className="hide-scrollbar h-full overflow-y-auto p-2 pr-3">
         <div className="space-y-1">
-          {navigationGroups.map((group) => {
+          {visibleNavigationGroups.map((group) => {
             const isOpen = isCollapsed || openGroups.includes(group.label);
 
             return (

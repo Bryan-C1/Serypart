@@ -1,4 +1,5 @@
 export const CURRENT_USER_STORAGE_KEY = "serypart.currentUser";
+const administratorEmails = new Set(["brayanorlando102@gmail.com"]);
 
 export function getCurrentUser() {
   try {
@@ -6,6 +7,18 @@ export function getCurrentUser() {
   } catch {
     return null;
   }
+}
+
+export function hasPermission(module, action = "ver", user = getCurrentUser()) {
+  const role = user?.role;
+  const isAdministratorAccount = administratorEmails.has(user?.email?.trim().toLowerCase());
+  if (isAdministratorAccount) return true;
+
+  const isLegacyAdministrator = role?.nombre?.trim().toLowerCase() === "administrador"
+    && Object.keys(role.permisos || {}).length === 0;
+  if (isLegacyAdministrator) return true;
+
+  return role?.permisos?.[module]?.[action] === true;
 }
 
 export function getUserInitials(user) {

@@ -13,12 +13,12 @@ import { MODULOS, ACCIONES } from "../Services/rolesData";
 
 export default function RolesPage() {
   const {
-    error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    error, searchTerm, filterEstado, showFilters, setShowFilters, sortDirection,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedRoles, paginatedRoles, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedRole, formData, setFormData,
-    handleSearchChange, handleFilterChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterChange, handleSortToggle, clearFilters,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
     handleToggleEstado, handleExportar, closeAll,
@@ -46,8 +46,8 @@ export default function RolesPage() {
         <SearchFilterBar
           searchTerm={searchTerm}
           onSearchChange={handleSearchChange}
-          sortBy={sortBy}
-          onSortChange={handleSortChange}
+          sortDirection={sortDirection}
+          onSortToggle={handleSortToggle}
           showFilters={showFilters}
           onToggleFilters={setShowFilters}
           onExport={handleExportar}
@@ -143,7 +143,11 @@ export default function RolesPage() {
 
       {showEditModal && selectedRole && (
         <ModalWrapper title="Editar Rol" onClose={closeAll}>
-          <FormRole formData={formData} setFormData={setFormData} />
+          <FormRole
+            formData={formData}
+            setFormData={setFormData}
+            isProtectedAdmin={selectedRole.nombre?.trim().toLowerCase() === "administrador"}
+          />
           <ModalFooter onCancel={closeAll} onSave={handleGuardarEdicion} saveLabel="Guardar Cambios" />
         </ModalWrapper>
       )}

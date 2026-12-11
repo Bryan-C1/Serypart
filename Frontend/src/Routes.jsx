@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { AdminLayout } from "./features/admin/layout/AdminLayout";
+import { ModulePermissionRoute } from "./features/admin/layout/ModulePermissionRoute";
 import Login from "./features/auth/pages/Login";
 import Registro from "./features/auth/pages/Registro";
 import RecuperarPassword from "./features/auth/pages/RecuperarPassword";
@@ -34,21 +35,21 @@ export default function AppRoutes() {
 
         <Route element={<AdminLayout />}>
           <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/clientes" element={<Clientes />} />
-          <Route path="/vehiculos" element={<Vehiculos />} />
-          <Route path="/servicios" element={<Servicios />} />
-          <Route path="/mecanicos" element={<Mecanicos />} />
-          <Route path="/agendamiento" element={<Agendamiento />} />
-          <Route path="/repuestos" element={<Repuestos />} />
-          <Route path="/proveedores" element={<Proveedores />} />
-          <Route path="/ventas" element={<Ventas />} />
-          <Route path="/compras" element={<Compras />} />
-          <Route path="/ganancias" element={<Ganancias />} />
-          <Route path="/roles" element={<RolesPage />} />
-          <Route path="/usuarios" element={<UsuariosPage />} />
-          <Route path="/notificaciones" element={<NotificacionesPage />} />
-          <Route path="/busqueda" element={<SearchResultsPage />} />
-          <Route path="/busqueda/detalle/:type/:id" element={<SearchDetailPage />} />
+          <Route path="/clientes" element={<ModulePermissionRoute module="clientes"><Clientes /></ModulePermissionRoute>} />
+          <Route path="/vehiculos" element={<ModulePermissionRoute module="vehiculos"><Vehiculos /></ModulePermissionRoute>} />
+          <Route path="/servicios" element={<ModulePermissionRoute module="servicios"><Servicios /></ModulePermissionRoute>} />
+          <Route path="/mecanicos" element={<ModulePermissionRoute module="mecanicos"><Mecanicos /></ModulePermissionRoute>} />
+          <Route path="/agendamiento" element={<ModulePermissionRoute module="agendamiento"><Agendamiento /></ModulePermissionRoute>} />
+          <Route path="/repuestos" element={<ModulePermissionRoute module="repuestos"><Repuestos /></ModulePermissionRoute>} />
+          <Route path="/proveedores" element={<ModulePermissionRoute module="proveedores"><Proveedores /></ModulePermissionRoute>} />
+          <Route path="/ventas" element={<ModulePermissionRoute module="ventas"><Ventas /></ModulePermissionRoute>} />
+          <Route path="/compras" element={<ModulePermissionRoute module="compras"><Compras /></ModulePermissionRoute>} />
+          <Route path="/ganancias" element={<ModulePermissionRoute module="ganancias"><Ganancias /></ModulePermissionRoute>} />
+          <Route path="/roles" element={<ModulePermissionRoute module="roles"><RolesPage /></ModulePermissionRoute>} />
+          <Route path="/usuarios" element={<ModulePermissionRoute module="usuarios"><UsuariosPage /></ModulePermissionRoute>} />
+          <Route path="/notificaciones" element={<ModulePermissionRoute module="configuracion"><NotificacionesPage /></ModulePermissionRoute>} />
+          <Route path="/busqueda" element={<ModulePermissionRoute module={["clientes", "vehiculos", "servicios", "repuestos", "proveedores", "mecanicos", "agendamiento", "ventas", "compras"]}><SearchResultsPage /></ModulePermissionRoute>} />
+          <Route path="/busqueda/detalle/:type/:id" element={<ModulePermissionRoute module={["clientes", "vehiculos", "servicios", "repuestos", "proveedores", "mecanicos", "agendamiento", "ventas", "compras"]}><SearchDetailPage /></ModulePermissionRoute>} />
         </Route>
 
         <Route path="*" element={<Navigate to="/" replace />} />

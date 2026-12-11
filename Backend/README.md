@@ -19,6 +19,10 @@ Edita `.env` con tus datos de conexión (usa `serypart.sql` para crear la
 base de datos e importar las tablas). Configura también `JWT_SECRET` con una
 clave aleatoria larga; esta variable es necesaria para iniciar sesión y validar
 los tokens. No compartas ni agregues tu archivo `.env` al repositorio.
+Para enviar códigos de recuperación, configura `SMTP_HOST`, `SMTP_PORT`,
+`SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS` y `SMTP_FROM` en `.env`. Si usas Gmail,
+crea una contraseña de aplicación para SMTP; no uses ni publiques la contraseña
+normal de la cuenta.
 
 Después, ejecuta las migraciones pendientes en orden. Para habilitar
 la gestión de mecánicos, aplica `migrations/001_roles_permisos.sql`; esta
@@ -64,6 +68,10 @@ duplicado de `mecanicos`. Aplica luego
 `migrations/020_mecanicos_ubicacion_en_usuarios.sql` para guardar municipio y
 región en `usuarios` y dejar la tabla `mecanicos` sin columnas de ubicación.
 Departamento y municipio permanecen como campos separados en `usuarios`.
+Aplica `migrations/021_password_reset_tokens.sql` y luego
+`migrations/022_password_reset_code_attempts.sql` para habilitar códigos de
+recuperación de un solo uso, con vencimiento de 15 minutos y máximo cinco
+intentos.
 El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
 El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
 con servicios asociada a un mecánico y a un día con asistencia, suma sus subtotales
@@ -105,6 +113,8 @@ las expone en `/api/vehiculos`. Así para cada una de las 22 tablas.
 Autenticación:
 - `POST /api/auth/register` — `nombre, apellido, email, contraseña, telefono, numero_documento, tipo_documento, id_rol`
 - `POST /api/auth/login` — `email, contraseña` → `{ token, usuario }`
+- `POST /api/auth/forgot-password` — `email`; envía un código de recuperación si la cuenta existe.
+- `POST /api/auth/reset-password` — `email, code, password`; verifica el código y cambia la contraseña.
 
 Cada tabla expone:
 

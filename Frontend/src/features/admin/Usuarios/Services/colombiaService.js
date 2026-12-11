@@ -17,7 +17,3 @@ export function getDepartments() {
 export function getCitiesByDepartment(departmentId) {
   return getJson(`/Department/${departmentId}/cities`);
 }
-
-export function getPostalCodesByCity(cityId) {
-  return getJson(`/PostalCode/city/${cityId}`);
-}
