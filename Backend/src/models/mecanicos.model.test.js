@@ -113,11 +113,11 @@ test('updates a mechanic status without requiring a profile update', async (t) =
 
   assert.equal(updated.estado, 'activo');
   assert.ok(queries.some(({ sql }) => sql.includes('UPDATE usuarios SET estado = ?')));
-  assert.equal(queries.filter(({ sql }) => sql.includes('SHOW COLUMNS FROM usuarios')).length, 2);
+  assert.equal(queries.filter(({ sql }) => sql.includes('SHOW COLUMNS FROM usuarios')).length, 3);
   await assert.rejects(() => model.updateStatus(7, 'estado-invalido'), /estado del mecánico no es válido/);
 });
 
-test('persists department on the user and city and Antioquia region on the mechanic', async (t) => {
+test('persists location on the user and no location fields on the mechanic', async (t) => {
   const previousDatabaseModule = require.cache[databasePath];
   const previousModelModule = require.cache[modelPath];
   t.after(() => {
@@ -174,7 +174,7 @@ test('persists department on the user and city and Antioquia region on the mecha
           id_mecanico: 8,
           id_usuario: 42,
           departamento_usuario: 'Caldas',
-          ciudad: 'Manizales',
+          municipio: 'Manizales',
           region_antioquia: null,
         }]];
       }
@@ -196,12 +196,9 @@ test('persists department on the user and city and Antioquia region on the mecha
   };
 
   await model.create(profile);
-  assert.deepEqual(insertedUserValues.slice(-2), ['Medellín', 'Antioquia']);
-  assert.deepEqual(insertedMechanicValues.slice(4), [
-    'Medellín',
-    'Valle de Aburrá',
-  ]);
-  assert.doesNotMatch(insertedMechanicSql, /departamento/);
+  assert.deepEqual(insertedUserValues.slice(-3), ['Medellín', 'Antioquia', 'Valle de Aburrá']);
+  assert.deepEqual(insertedMechanicValues.slice(2), ['General', 'Completo']);
+  assert.doesNotMatch(insertedMechanicSql, /departamento|ciudad|region_antioquia/);
 
   await model.update(8, {
     ...profile,
@@ -209,13 +206,12 @@ test('persists department on the user and city and Antioquia region on the mecha
     ciudad: 'Manizales',
     region_antioquia: null,
   });
-  assert.deepEqual(updatedUserValues.slice(-4, -1), ['Calle 123', 'Manizales', 'Caldas']);
-  assert.deepEqual(updatedMechanicValues, [
-    'General',
-    'Completo',
+  assert.deepEqual(updatedUserValues.slice(-5, -1), [
+    'Calle 123',
     'Manizales',
+    'Caldas',
     null,
-    8,
   ]);
-  assert.doesNotMatch(updatedMechanicSql, /departamento/);
+  assert.deepEqual(updatedMechanicValues, ['General', 'Completo', 8]);
+  assert.doesNotMatch(updatedMechanicSql, /departamento|ciudad|region_antioquia/);
 });
