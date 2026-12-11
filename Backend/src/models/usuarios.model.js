@@ -7,7 +7,11 @@ const TABLE = 'usuarios';
 const PK = 'id_usuario';
 
 async function getAll() {
-  const [rows] = await pool.query(`SELECT * FROM ${TABLE}`);
+  const [rows] = await pool.query(
+    `SELECT u.*, r.nombre AS rol_nombre
+       FROM ${TABLE} u
+       LEFT JOIN roles r ON r.id_rol = u.id_rol`
+  );
   return rows;
 }
 
@@ -26,16 +30,53 @@ async function getClientes() {
 }
 
 async function getById(id) {
-  const [rows] = await pool.query(`SELECT * FROM ${TABLE} WHERE ${PK} = ?`, [id]);
+  const [rows] = await pool.query(
+    `SELECT u.*, r.nombre AS rol_nombre
+       FROM ${TABLE} u
+       LEFT JOIN roles r ON r.id_rol = u.id_rol
+      WHERE u.${PK} = ?`,
+    [id]
+  );
   return rows[0] || null;
 }
 
 async function create(data) {
-  const { nombre, apellido, numero_documento, tipo_documento, fecha_registro, email, contraseña, telefono, direccion, estado, id_rol } = data;
+  const {
+    nombre,
+    apellido,
+    numero_documento,
+    tipo_documento,
+    fecha_registro,
+    email,
+    contraseña,
+    telefono,
+    direccion,
+    departamento,
+    municipio,
+    estado,
+    id_rol,
+  } = data;
   const contraseñaHash = contraseña ? await bcrypt.hash(contraseña, 10) : null;
   const [result] = await pool.query(
-    `INSERT INTO ${TABLE} (nombre, apellido, numero_documento, tipo_documento, fecha_registro, email, contraseña, telefono, direccion, estado, id_rol) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [nombre, apellido, numero_documento, tipo_documento, fecha_registro, email, contraseñaHash, telefono, direccion, estado, id_rol]
+    `INSERT INTO ${TABLE}
+       (nombre, apellido, numero_documento, tipo_documento, fecha_registro, email, contraseña,
+        telefono, direccion, departamento, municipio, estado, id_rol)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    [
+      nombre,
+      apellido,
+      numero_documento,
+      tipo_documento,
+      fecha_registro,
+      email,
+      contraseñaHash,
+      telefono,
+      direccion,
+      departamento || null,
+      municipio || null,
+      estado,
+      id_rol,
+    ]
   );
   return getById(result.insertId);
 }
@@ -50,6 +91,8 @@ async function update(id, data) {
     'email',
     'telefono',
     'direccion',
+    'departamento',
+    'municipio',
     'estado',
     'id_rol',
   ];

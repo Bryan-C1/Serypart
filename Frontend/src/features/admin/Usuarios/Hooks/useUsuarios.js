@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { getUsuarios, createUsuario, updateUsuario } from "../Services/usuariosService";
 
-const itemsPerPage = 10;
+const itemsPerPage = 5;
 
 const emptyForm = {
   nombre: "",
@@ -16,7 +16,6 @@ const emptyForm = {
   id_rol: "",
   departamento: "",
   municipio: "",
-  barrio: "",
 };
 
 export function useUsuarios() {
@@ -26,7 +25,7 @@ export function useUsuarios() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState("nombre-asc");
+  const [sortDirection, setSortDirection] = useState("asc");
   const [currentPage, setCurrentPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -77,7 +76,9 @@ const filteredUsuarios = usuarios.filter((u) => {
   const sortedUsuarios = [...filteredUsuarios].sort((a, b) => {
     const nombreA = `${a.nombre} ${a.apellido}`;
     const nombreB = `${b.nombre} ${b.apellido}`;
-    return sortBy === "nombre-desc" ? nombreB.localeCompare(nombreA) : nombreA.localeCompare(nombreB);
+    return sortDirection === "asc"
+      ? nombreA.localeCompare(nombreB)
+      : nombreB.localeCompare(nombreA);
   });
 
   const totalPages = Math.max(Math.ceil(sortedUsuarios.length / itemsPerPage), 1);
@@ -102,14 +103,15 @@ const filteredUsuarios = usuarios.filter((u) => {
     setCurrentPage(1);
   };
 
-  const handleSortChange = (value) => {
-    setSortBy(value);
+  const handleSortToggle = () => {
+    setSortDirection((current) => current === "asc" ? "desc" : "asc");
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
     handleFilterChange("todos");
     handleSearchChange("");
+    setSortDirection("asc");
   };
 
   const openCreate = () => {
@@ -142,17 +144,7 @@ const filteredUsuarios = usuarios.filter((u) => {
     }
     setError("");
     try {
-      const { departamento, municipio, barrio, ...usuarioData } = formData;
-
-      await createUsuario({
-        ...usuarioData,
-        direccion: [
-          usuarioData.direccion,
-          barrio,
-          municipio,
-          departamento,
-        ].filter(Boolean).join(", "),
-      });
+      await createUsuario(formData);
       await loadUsuarios();
       setShowModal(false);
     } catch (requestError) {
@@ -212,12 +204,12 @@ const filteredUsuarios = usuarios.filter((u) => {
   };
 
   return {
-    usuarios, loading, error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    usuarios, loading, error, searchTerm, filterEstado, showFilters, setShowFilters, sortDirection,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedUsuarios, paginatedUsuarios, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedUsuario, formData, setFormData,
-    handleSearchChange, handleFilterChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterChange, handleSortToggle, clearFilters,
     openCreate, openEdit, openVerDetalles, openEliminar,
     handleGuardarNuevo, handleGuardarEdicion, handleConfirmarEliminar,
     handleToggleEstado, loadUsuarios, closeAll,

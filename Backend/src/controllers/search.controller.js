@@ -119,6 +119,17 @@ const searchTargets = [
            LIMIT 8`,
   },
 ];
+const moduleBySearchType = {
+  clientes: 'clientes',
+  vehiculos: 'vehiculos',
+  servicios: 'servicios',
+  repuestos: 'repuestos',
+  proveedores: 'proveedores',
+  mecanicos: 'mecanicos',
+  citas: 'agendamiento',
+  ventas: 'ventas',
+  compras: 'compras',
+};
 
 const detailQueries = {
   vehiculos: `SELECT v.*, m.nombre AS marca, md.nombre AS modelo, tv.nombre AS tipo_vehiculo,
@@ -168,7 +179,10 @@ async function search(req, res, next) {
     const terms = query.split(/\s+/).filter(Boolean);
     const patterns = terms.map(likeTerm);
     const searchCondition = terms.map(() => 'LIKE ?').join(' AND ');
-    const resultsByTarget = await Promise.all(searchTargets.map(async (target) => {
+    const allowedTargets = searchTargets.filter((target) =>
+      req.rolePermissions?.[moduleBySearchType[target.type]]?.ver === true
+    );
+    const resultsByTarget = await Promise.all(allowedTargets.map(async (target) => {
       const sql = target.sql.replace('LIKE ?', searchCondition);
       const [rows] = await pool.query(sql, patterns);
       return rows.map(({ searchable, ...row }) => ({
@@ -187,6 +201,7 @@ async function search(req, res, next) {
 async function getClientDetails(req, res, next) {
   try {
     const id = req.params.id;
+    const permissions = req.rolePermissions || {};
     const [clients] = await pool.query(
       `SELECT c.*, 'Cliente' AS rol
          FROM clientes c
@@ -195,44 +210,50 @@ async function getClientDetails(req, res, next) {
     );
     if (!clients.length) return res.status(404).json({ message: 'Cliente no encontrado.' });
 
-    const [vehicles] = await pool.query(
-      `SELECT v.*, m.nombre AS marca, md.nombre AS modelo, tv.nombre AS tipo_vehiculo
-         FROM vehiculos v
-         LEFT JOIN marca m ON m.id_marca = v.id_marca
-         LEFT JOIN modelo md ON md.id_modelo = v.id_modelo
-         LEFT JOIN tipo_vehiculo tv ON tv.id_tipo_vehiculo = v.id_tipo_vehiculo
-        WHERE v.id_cliente = ? OR v.id_usuario = ?
-        ORDER BY v.id_vehiculo DESC`,
-      [id, clients[0].id_usuario || -1]
-    );
-    const [appointments] = await pool.query(
-      `SELECT a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado, a.observaciones,
-              v.id_vehiculo, v.placa,
-              GROUP_CONCAT(DISTINCT COALESCE(sd.nombre, s.nombre) ORDER BY COALESCE(sd.nombre, s.nombre) SEPARATOR ', ') AS servicios
-         FROM agendamiento a
-         LEFT JOIN vehiculos v ON v.id_vehiculo = a.id_vehiculo
-         LEFT JOIN servicios s ON s.id_servicio = a.id_servicio
-         LEFT JOIN detalle_agendamiento da ON da.id_agendamiento = a.id_agendamiento
-         LEFT JOIN servicios sd ON sd.id_servicio = da.id_servicio
-        WHERE a.id_cliente = ? OR a.id_usuario = ?
-        GROUP BY a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado,
-                 a.observaciones, v.id_vehiculo, v.placa
-        ORDER BY a.fecha_cita DESC, a.hora_cita DESC`,
-      [id, clients[0].id_usuario || -1]
-    );
-    const [sales] = await pool.query(
-      `SELECT v.id_venta, v.id_agendamiento, v.fecha_venta, v.total, v.estado,
-              mp.nombre AS metodo_pago, um.nombre AS mecanico_nombre,
-              um.apellido AS mecanico_apellido, a.observaciones AS observaciones_cita
-         FROM venta v
-         LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
-         LEFT JOIN agendamiento a ON a.id_agendamiento = v.id_agendamiento
-         LEFT JOIN mecanicos m ON m.id_mecanico = a.id_mecanico
-         LEFT JOIN usuarios um ON um.id_usuario = m.id_usuario
-        WHERE v.id_cliente = ? OR v.id_usuario = ?
-        ORDER BY v.fecha_venta DESC, v.id_venta DESC`,
-      [id, clients[0].id_usuario || -1]
-    );
+    const [vehicles] = permissions.vehiculos?.ver === true
+      ? await pool.query(
+        `SELECT v.*, m.nombre AS marca, md.nombre AS modelo, tv.nombre AS tipo_vehiculo
+           FROM vehiculos v
+           LEFT JOIN marca m ON m.id_marca = v.id_marca
+           LEFT JOIN modelo md ON md.id_modelo = v.id_modelo
+           LEFT JOIN tipo_vehiculo tv ON tv.id_tipo_vehiculo = v.id_tipo_vehiculo
+          WHERE v.id_cliente = ? OR v.id_usuario = ?
+          ORDER BY v.id_vehiculo DESC`,
+        [id, clients[0].id_usuario || -1]
+      )
+      : [[]];
+    const [appointments] = permissions.agendamiento?.ver === true
+      ? await pool.query(
+        `SELECT a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado, a.observaciones,
+                v.id_vehiculo, v.placa,
+                GROUP_CONCAT(DISTINCT COALESCE(sd.nombre, s.nombre) ORDER BY COALESCE(sd.nombre, s.nombre) SEPARATOR ', ') AS servicios
+           FROM agendamiento a
+           LEFT JOIN vehiculos v ON v.id_vehiculo = a.id_vehiculo
+           LEFT JOIN servicios s ON s.id_servicio = a.id_servicio
+           LEFT JOIN detalle_agendamiento da ON da.id_agendamiento = a.id_agendamiento
+           LEFT JOIN servicios sd ON sd.id_servicio = da.id_servicio
+          WHERE a.id_cliente = ? OR a.id_usuario = ?
+          GROUP BY a.id_agendamiento, a.fecha_cita, a.hora_cita, a.estado,
+                   a.observaciones, v.id_vehiculo, v.placa
+          ORDER BY a.fecha_cita DESC, a.hora_cita DESC`,
+        [id, clients[0].id_usuario || -1]
+      )
+      : [[]];
+    const [sales] = permissions.ventas?.ver === true
+      ? await pool.query(
+        `SELECT v.id_venta, v.id_agendamiento, v.fecha_venta, v.total, v.estado,
+                mp.nombre AS metodo_pago, um.nombre AS mecanico_nombre,
+                um.apellido AS mecanico_apellido, a.observaciones AS observaciones_cita
+           FROM venta v
+           LEFT JOIN metodo_pago mp ON mp.id_metodo_pago = v.id_metodo_pago
+           LEFT JOIN agendamiento a ON a.id_agendamiento = v.id_agendamiento
+           LEFT JOIN mecanicos m ON m.id_mecanico = a.id_mecanico
+           LEFT JOIN usuarios um ON um.id_usuario = m.id_usuario
+          WHERE v.id_cliente = ? OR v.id_usuario = ?
+          ORDER BY v.fecha_venta DESC, v.id_venta DESC`,
+        [id, clients[0].id_usuario || -1]
+      )
+      : [[]];
 
     let vehicleHistory = [];
     if (vehicles.length) {

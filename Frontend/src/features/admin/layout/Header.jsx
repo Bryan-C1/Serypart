@@ -1,7 +1,7 @@
 import { Bell, Moon, Sun, LogOut, User, X, Lock, CheckCircle } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { CURRENT_USER_STORAGE_KEY, getCurrentUser, getUserInitials } from "../../../shared/utils/currentUser";
+import { CURRENT_USER_STORAGE_KEY, getCurrentUser, getUserInitials, hasPermission } from "../../../shared/utils/currentUser";
 import { apiRequest, AUTH_TOKEN_STORAGE_KEY } from "../../../shared/services/api";
 import { getNotifications } from "../notifications/services/notificationsService";
 import { GlobalSearch } from "../global-search/components/GlobalSearch";
@@ -18,6 +18,11 @@ export function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
   const [profilePreviewOpen, setProfilePreviewOpen] = useState(false);
   const [currentUser, setCurrentUser] = useState(getCurrentUser);
+  const canViewNotifications = hasPermission("configuracion", "ver", currentUser);
+  const canSearch = [
+    "clientes", "vehiculos", "servicios", "repuestos", "proveedores",
+    "mecanicos", "agendamiento", "ventas", "compras",
+  ].some((module) => hasPermission(module, "ver", currentUser));
   const [profileForm, setProfileForm] = useState(() => {
     const user = getCurrentUser();
     return {
@@ -35,6 +40,12 @@ export function Header() {
   const profileRef = useRef(null);
 
   useEffect(() => {
+    if (!canViewNotifications) {
+      setNotifications([]);
+      setNotificationsError("");
+      return undefined;
+    }
+
     let active = true;
     const loadNotifications = async () => {
       try {
@@ -54,7 +65,7 @@ export function Header() {
       active = false;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [canViewNotifications]);
 
   useEffect(() => {
     const closeOnOutsideClick = (event) => {
@@ -139,7 +150,7 @@ export function Header() {
 
   return (
     <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border bg-card px-2 sm:h-16 sm:gap-4 sm:px-4 lg:px-6">
-      <GlobalSearch />
+      {canSearch && <GlobalSearch />}
       <div className="flex shrink-0 items-center gap-1 sm:gap-4">
         <button
           onClick={toggleTheme}
@@ -149,7 +160,7 @@ export function Header() {
           {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
         </button>
 
-        <div ref={notificationsRef} className="relative">
+        {canViewNotifications && <div ref={notificationsRef} className="relative">
           <button
             onClick={() => setNotificationsOpen((current) => !current)}
             className="relative p-2 hover:bg-accent rounded-lg transition-colors"
@@ -211,7 +222,7 @@ export function Header() {
               </button>
             </div>
           )}
-        </div>
+        </div>}
 
         <div className="flex items-center gap-2 border-l border-border pl-2 sm:gap-3 sm:pl-4">
           <div ref={profileRef} className="relative">

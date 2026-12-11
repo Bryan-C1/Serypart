@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { emptyForm, permisosVacios } from "../Services/rolesData";
-import { createRole, getRoles } from "../Services/rolesService";
+import { ACCIONES, emptyForm, MODULOS, permisosVacios } from "../Services/rolesData";
+import { createRole, getRoles, updateRole } from "../Services/rolesService";
 
 const itemsPerPage = 5;
 
@@ -9,7 +9,7 @@ export function useRoles() {
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [showFilters, setShowFilters] = useState(false);
-  const [sortBy, setSortBy] = useState("nombre-asc");
+  const [sortDirection, setSortDirection] = useState("asc");
   const [currentPage, setCurrentPage] = useState(1);
 
   const [showModal, setShowModal] = useState(false);
@@ -47,20 +47,11 @@ export function useRoles() {
     return matchSearch && matchEstado;
   });
 
-  const sortedRoles = [...filteredRoles].sort((a, b) => {
-    switch (sortBy) {
-      case "nombre-asc":
-        return a.nombre.localeCompare(b.nombre);
-      case "nombre-desc":
-        return b.nombre.localeCompare(a.nombre);
-      case "usuarios-asc":
-        return a.usuariosAsignados - b.usuariosAsignados;
-      case "usuarios-desc":
-        return b.usuariosAsignados - a.usuariosAsignados;
-      default:
-        return 0;
-    }
-  });
+  const sortedRoles = [...filteredRoles].sort((a, b) =>
+    sortDirection === "asc"
+      ? a.nombre.localeCompare(b.nombre)
+      : b.nombre.localeCompare(a.nombre)
+  );
 
   const totalPages = Math.ceil(sortedRoles.length / itemsPerPage) || 1;
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -77,15 +68,15 @@ export function useRoles() {
     setCurrentPage(1);
   };
 
-  const handleSortChange = (value) => {
-    setSortBy(value);
+  const handleSortToggle = () => {
+    setSortDirection((current) => current === "asc" ? "desc" : "asc");
     setCurrentPage(1);
   };
 
   const clearFilters = () => {
     handleFilterChange("todos");
     handleSearchChange("");
-    setSortBy("nombre-asc");
+    setSortDirection("asc");
   };
 
   const stats = {
@@ -111,7 +102,7 @@ export function useRoles() {
 
       setSearchTerm("");
       setFilterEstado("todos");
-      setSortBy("nombre-asc");
+      setSortDirection("asc");
 
       const visibleRoles = updatedRoles
         .filter((role) => role.estado !== "anulado")
@@ -145,10 +136,19 @@ export function useRoles() {
     setShowEditModal(true);
   };
 
-  const handleGuardarEdicion = () => {
+  const handleGuardarEdicion = async () => {
     if (!selectedRole || !formData.nombre.trim()) return;
-    setRoles(roles.map((r) => (r.id === selectedRole.id ? { ...formData, id: r.id } : r)));
-    setShowEditModal(false);
+
+    setError("");
+    try {
+      const updatedRole = await updateRole(selectedRole.id, formData);
+      setRoles((currentRoles) => currentRoles.map((role) =>
+        role.id === updatedRole.id ? updatedRole : role
+      ));
+      setShowEditModal(false);
+    } catch (requestError) {
+      setError(requestError.message);
+    }
   };
 
   const handleEliminar = (role) => {
@@ -169,33 +169,63 @@ export function useRoles() {
     ));
   };
 
-  const handleExportar = () => {
-    const escapeCsv = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
-    const headers = ["Nombre", "Descripción", "Usuarios asignados", "Estado", "Permisos activos"];
-    const rows = sortedRoles.map((role) => {
-      const permisosActivos = Object.entries(role.permisos || {}).flatMap(([modulo, acciones]) =>
-        Object.entries(acciones)
-          .filter(([, activo]) => activo)
-          .map(([accion]) => `${modulo}: ${accion}`)
-      );
+  const handleExportar = async () => {
+    setError("");
+    try {
+      const { default: ExcelJS } = await import("exceljs");
+      const workbook = new ExcelJS.Workbook();
+      const worksheet = workbook.addWorksheet("Roles", {
+        views: [{ state: "frozen", ySplit: 1 }],
+      });
+      worksheet.columns = [
+        { header: "Nombre", key: "nombre", width: 24 },
+        { header: "Descripción", key: "descripcion", width: 40 },
+        { header: "Usuarios asignados", key: "usuariosAsignados", width: 20 },
+        { header: "Estado", key: "estado", width: 16 },
+        { header: "Permisos activos", key: "permisos", width: 60 },
+      ];
+      worksheet.addRows(sortedRoles.map((role) => ({
+        nombre: role.nombre,
+        descripcion: role.descripcion,
+        usuariosAsignados: role.usuariosAsignados,
+        estado: role.estado === "anulado" ? "Anulado" : role.estado === "activo" ? "Activo" : "Inactivo",
+        permisos: MODULOS.flatMap((modulo) =>
+          ACCIONES
+            .filter((accion) => role.permisos?.[modulo.key]?.[accion.key])
+            .map((accion) => `${modulo.label}: ${accion.label}`)
+        ).join("; "),
+      })));
 
-      return [
-        role.nombre,
-        role.descripcion,
-        role.usuariosAsignados,
-        role.estado === "anulado" ? "Anulado" : role.estado === "activo" ? "Activo" : "Inactivo",
-        permisosActivos.join("; "),
-      ].map(escapeCsv).join(",");
-    });
+      worksheet.eachRow({ includeEmpty: true }, (row) => {
+        row.eachCell({ includeEmpty: true }, (cell) => {
+          cell.alignment = { horizontal: "left", vertical: "middle" };
+        });
+      });
+      const header = worksheet.getRow(1);
+      header.height = 24;
+      header.font = { bold: true, color: { argb: "FFFFFFFF" } };
+      header.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF334155" },
+      };
+      worksheet.autoFilter = { from: "A1", to: `E${worksheet.rowCount}` };
 
-    const csv = [headers.map(escapeCsv).join(","), ...rows].join("\r\n");
-    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "roles.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+      const buffer = await workbook.xlsx.writeBuffer();
+      const blob = new Blob([buffer], {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "roles.xlsx";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (exportError) {
+      setError(`No se pudo exportar el archivo de roles: ${exportError.message}`);
+    }
   };
 
   const closeAll = () => {
@@ -207,12 +237,12 @@ export function useRoles() {
   };
 
   return {
-    error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    error, searchTerm, filterEstado, showFilters, setShowFilters, sortDirection,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedRoles, paginatedRoles, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedRole, formData, setFormData,
-    handleSearchChange, handleFilterChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterChange, handleSortToggle, clearFilters,
     handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
     handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
     handleToggleEstado, handleExportar, closeAll,

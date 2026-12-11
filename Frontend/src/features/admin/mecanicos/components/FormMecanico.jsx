@@ -10,6 +10,7 @@ export function FormMecanico({ formData, setFormData }) {
   const [locationsLoading, setLocationsLoading] = useState(true);
   const [locationsError, setLocationsError] = useState("");
   const [reloadLocations, setReloadLocations] = useState(0);
+  const [selectedMunicipalityKey, setSelectedMunicipalityKey] = useState("");
 
   useEffect(() => {
     let active = true;

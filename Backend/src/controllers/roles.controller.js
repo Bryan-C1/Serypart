@@ -32,6 +32,11 @@ async function update(req, res, next) {
 
 async function remove(req, res, next) {
   try {
+    const role = await RolModel.getById(req.params.id);
+    if (role?.nombre?.trim().toLowerCase() === 'administrador') {
+      return res.status(400).json({ message: 'El rol Administrador no se puede eliminar.' });
+    }
+
     const deleted = await RolModel.remove(req.params.id);
     if (!deleted) return res.status(404).json({ message: 'No encontrado' });
     res.status(204).send();

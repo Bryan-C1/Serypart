@@ -1,8 +1,8 @@
 import { onlyDigits, onlyLetters } from "../../../../shared/utils/inputValidation";
-import { initialRoles } from "../../Roles/Services/rolesData";
+import { getRoles } from "../../Roles/Services/rolesService";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 import { useEffect, useState } from "react";
-import { getDepartments, getCitiesByDepartment, getPostalCodesByCity } from "../Services/colombiaService";
+import { getDepartments, getCitiesByDepartment } from "../Services/colombiaService";
 import { Eye, EyeOff } from "lucide-react";
 
 const inputCls = "w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring";
@@ -10,10 +10,11 @@ const inputCls = "w-full px-4 py-2 bg-input-background border border-border roun
 export function FormUsuario({ formData, setFormData, isEditing }) {
   const [departments, setDepartments] = useState([]);
   const [cities, setCities] = useState([]);
-  const [postalZones, setPostalZones] = useState([]);
+  const [roles, setRoles] = useState([]);
+  const [rolesLoading, setRolesLoading] = useState(true);
+  const [rolesError, setRolesError] = useState("");
   const [departmentId, setDepartmentId] = useState("");
   const [cityId, setCityId] = useState("");
-  const [zoneId, setZoneId] = useState("");
   const [locationError, setLocationError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const password = String(formData.contraseña ?? "");
@@ -50,63 +51,92 @@ export function FormUsuario({ formData, setFormData, isEditing }) {
   };
 }, []);
 
+useEffect(() => {
+  if (!isEditing || !formData.departamento || !departments.length) return;
 
-const handleDepartmentChange = async (event) => {
+  const department = departments.find(
+    (item) => item.name.trim().toLowerCase() === formData.departamento.trim().toLowerCase()
+  );
+  if (department) setDepartmentId(String(department.id));
+}, [departments, formData.departamento, isEditing]);
+
+useEffect(() => {
+  if (!isEditing || !formData.municipio || !cities.length) return;
+
+  const city = cities.find(
+    (item) => item.name.trim().toLowerCase() === formData.municipio.trim().toLowerCase()
+  );
+  if (city) setCityId(String(city.id));
+}, [cities, formData.municipio, isEditing]);
+
+useEffect(() => {
+  if (!departmentId) {
+    setCities([]);
+    return undefined;
+  }
+
+  let active = true;
+  getCitiesByDepartment(departmentId)
+    .then((data) => {
+      if (!active) return;
+      setCities(data);
+    })
+    .catch((error) => {
+      if (active) setLocationError(error.message);
+    });
+
+  return () => {
+    active = false;
+  };
+}, [departmentId]);
+
+  useEffect(() => {
+    let active = true;
+
+    getRoles()
+      .then((data) => {
+        if (active) setRoles(data);
+      })
+      .catch((error) => {
+        if (active) setRolesError(error.message);
+      })
+      .finally(() => {
+        if (active) setRolesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+
+const handleDepartmentChange = (event) => {
   const id = event.target.value;
   const name = departments.find((item) => String(item.id) === id)?.name || "";
 
   setDepartmentId(id);
   setCityId("");
-  setZoneId("");
   setCities([]);
-  setPostalZones([]);
   setLocationError("");
   setFormData((prev) => ({
     ...prev,
     departamento: name,
     municipio: "",
-    barrio: "",
   }));
 
   if (!id) return;
-
-  try {
-    setCities(await getCitiesByDepartment(id));
-  } catch (error) {
-    setLocationError(error.message);
-  }
 };
 
-const handleCityChange = async (event) => {
+const handleCityChange = (event) => {
   const id = event.target.value;
   const name = cities.find((item) => String(item.id) === id)?.name || "";
 
   setCityId(id);
-  setZoneId("");
-  setPostalZones([]);
   setLocationError("");
   setFormData((prev) => ({
     ...prev,
     municipio: name,
-    barrio: "",
   }));
-
-  if (!id) return;
-
-  try {
-    setPostalZones(await getPostalCodesByCity(id));
-  } catch (error) {
-    setLocationError(error.message);
-  }
-};
-
-const handleZoneChange = (event) => {
-  const id = event.target.value;
-  const selected = postalZones.find((item) => String(item.id) === id);
-  const name = selected?.neighborhoodsContainedInPostalCode?.trim() || "";
-
-  setZoneId(id);
-  setFormData((prev) => ({ ...prev, barrio: name }));
 };
 
   const handleInvalidField = (event) => {
@@ -161,71 +191,44 @@ const handleZoneChange = (event) => {
           <label className="block text-sm font-medium mb-2">Teléfono</label>
           <input type="tel" inputMode="numeric" maxLength={10} placeholder="Ej: 3001234567" value={formData.telefono} onChange={field("telefono")} onInvalid={handleInvalidField} onInput={clearInvalidMessage} pattern="[0-9]{0,10}" className={inputCls}/>
         </div>
-        {!isEditing && (
-          <>
-            <div>
-              <label className="block text-sm font-medium mb-2">Departamento</label>
-              <SearchableSelect
-                value={departmentId}
-                onChange={handleDepartmentChange}
-                className={inputCls}
-              >
-                <option value="">Seleccionar departamento</option>
-                {departments.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </SearchableSelect>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Municipio</label>
-              <SearchableSelect
-                value={cityId}
-                onChange={handleCityChange}
-                disabled={!departmentId}
-                className={inputCls}
-              >
-                <option value="">Seleccionar municipio</option>
-                {cities.map((item) => (
-                  <option key={item.id} value={item.id}>{item.name}</option>
-                ))}
-              </SearchableSelect>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium mb-2">Barrio</label>
-              <SearchableSelect
-                value={zoneId}
-                onChange={handleZoneChange}
-                disabled={!cityId}
-                className={inputCls}
-              >
-                <option value="">Seleccionar barrio o zona</option>
-                {postalZones
-                  .filter(
-                    (item) =>
-                      typeof item.neighborhoodsContainedInPostalCode === "string" &&
-                      item.neighborhoodsContainedInPostalCode.trim()
-                  )
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.neighborhoodsContainedInPostalCode.trim()}
-                    </option>
-                  ))}
-              </SearchableSelect>
-            </div>
-
-            {locationError && (
-              <p role="alert" className="text-sm text-destructive">
-                {locationError}
-              </p>
-            )}
-          </>
-        )}
         <div>
           <label className="block text-sm font-medium mb-2">Dirección</label>
           <input type="text" placeholder="Ej: Calle 10 # 20-30" value={formData.direccion} onChange={field("direccion")} className={inputCls} />
         </div>
+        <div>
+          <label className="block text-sm font-medium mb-2">Departamento</label>
+          <SearchableSelect
+            value={departmentId}
+            onChange={handleDepartmentChange}
+            className={inputCls}
+          >
+            <option value="">Seleccionar departamento</option>
+            {departments.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </SearchableSelect>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium mb-2">Municipio</label>
+          <SearchableSelect
+            value={cityId}
+            onChange={handleCityChange}
+            disabled={!departmentId}
+            className={inputCls}
+          >
+            <option value="">Seleccionar municipio</option>
+            {cities.map((item) => (
+              <option key={item.id} value={item.id}>{item.name}</option>
+            ))}
+          </SearchableSelect>
+        </div>
+
+        {locationError && (
+          <p role="alert" className="text-sm text-destructive">
+            {locationError}
+          </p>
+        )}
         <div>
           <label className="block text-sm font-medium mb-2">Correo *</label>
           <input type="email" placeholder="Ej: juan@correo.com" value={formData.email} onChange={field("email")} onInvalid={handleInvalidField} onInput={clearInvalidMessage} required className={inputCls} />
@@ -259,12 +262,15 @@ const handleZoneChange = (event) => {
         </div>
         <div>
           <label className="block text-sm font-medium mb-2">Rol *</label>
-          <SearchableSelect value={formData.id_rol} onChange={field("id_rol")} required className={`${inputCls}${isEditing ? "" : " new-user-select"}`}>
-            <option value="">Seleccionar rol</option>
-            {initialRoles.map((rol) => (
+          <SearchableSelect value={formData.id_rol} onChange={field("id_rol")} required disabled={rolesLoading || Boolean(rolesError)} className={`${inputCls}${isEditing ? "" : " new-user-select"}`}>
+            <option value="">{rolesLoading ? "Cargando roles..." : "Seleccionar rol"}</option>
+            {roles
+              .filter((rol) => rol.estado === "activo" || Number(rol.id) === Number(formData.id_rol))
+              .map((rol) => (
               <option key={rol.id} value={rol.id}>{rol.nombre}</option>
             ))}
           </SearchableSelect>
+          {rolesError && <p role="alert" className="mt-1 text-sm text-destructive">{rolesError}</p>}
         </div>
         <div>
           <label className="block text-sm font-medium mb-2">Estado</label>

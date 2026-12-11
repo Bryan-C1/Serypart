@@ -1,4 +1,8 @@
 const { Router } = require('express');
+const {
+  requireAnyModulePermission,
+  requireModulePermission,
+} = require('../middlewares/auth.middleware');
 const authRoutes = require('./auth.routes');
 const agendamientoRoutes = require('./agendamiento.routes');
 const mecanicosRoutes = require('./mecanicos.routes');
@@ -30,31 +34,31 @@ const vehicleCatalogRoutes = require('./vehicle-catalog.routes');
 const router = Router();
 
 router.use('/auth', authRoutes);
-router.use('/agendamiento', agendamientoRoutes);
-router.use('/mecanicos', mecanicosRoutes);
-router.use('/compras', comprasRoutes);
-router.use('/detalle-agendamiento', detalle_agendamientoRoutes);
-router.use('/detalle-compra', detalle_compraRoutes);
-router.use('/detalle-venta', detalle_ventaRoutes);
-router.use('/historial-vehiculos', historial_vehiculosRoutes);
-router.use('/horarios', horariosRoutes);
-router.use('/marcas', marcasRoutes);
-router.use('/marcas-repuesto', marcas_repuestoRoutes);
-router.use('/metodos-pago', metodos_pagoRoutes);
-router.use('/modelos', modelosRoutes);
-router.use('/proveedores', proveedoresRoutes);
-router.use('/repuestos', repuestosRoutes);
-router.use('/repuesto-fotos', repuesto_fotosRoutes);
-router.use('/roles', rolesRoutes);
-router.use('/servicios', serviciosRoutes);
-router.use('/tipos-vehiculo', tipos_vehiculoRoutes);
-router.use('/usuarios', usuariosRoutes);
-router.use('/vehiculos', vehiculosRoutes);
-router.use('/ventas', ventasRoutes);
-router.use('/clientes', clientesRoutes);
-router.use('/liquidaciones', liquidacionesRoutes);
-router.use('/notificaciones', notificacionesRoutes);
-router.use('/busqueda', searchRoutes);
-router.use('/catalogo-vehiculos', vehicleCatalogRoutes);
+router.use('/agendamiento', requireModulePermission('agendamiento'), agendamientoRoutes);
+router.use('/mecanicos', requireModulePermission('mecanicos'), mecanicosRoutes);
+router.use('/compras', requireModulePermission('compras'), comprasRoutes);
+router.use('/detalle-agendamiento', requireModulePermission('agendamiento'), detalle_agendamientoRoutes);
+router.use('/detalle-compra', requireModulePermission('compras'), detalle_compraRoutes);
+router.use('/detalle-venta', requireModulePermission('ventas'), detalle_ventaRoutes);
+router.use('/historial-vehiculos', requireModulePermission('vehiculos'), historial_vehiculosRoutes);
+router.use('/horarios', requireModulePermission('agendamiento'), horariosRoutes);
+router.use('/marcas', requireModulePermission('vehiculos'), marcasRoutes);
+router.use('/marcas-repuesto', requireModulePermission('repuestos'), marcas_repuestoRoutes);
+router.use('/metodos-pago', requireModulePermission('ventas'), metodos_pagoRoutes);
+router.use('/modelos', requireModulePermission('vehiculos'), modelosRoutes);
+router.use('/proveedores', requireModulePermission('proveedores'), proveedoresRoutes);
+router.use('/repuestos', requireModulePermission('repuestos'), repuestosRoutes);
+router.use('/repuesto-fotos', requireModulePermission('repuestos'), repuesto_fotosRoutes);
+router.use('/roles', requireModulePermission('roles'), rolesRoutes);
+router.use('/servicios', requireModulePermission('servicios'), serviciosRoutes);
+router.use('/tipos-vehiculo', requireModulePermission('vehiculos'), tipos_vehiculoRoutes);
+router.use('/usuarios', requireModulePermission('usuarios'), usuariosRoutes);
+router.use('/vehiculos', requireModulePermission('vehiculos'), vehiculosRoutes);
+router.use('/ventas', requireModulePermission('ventas'), ventasRoutes);
+router.use('/clientes', requireModulePermission('clientes'), clientesRoutes);
+router.use('/liquidaciones', requireModulePermission('ganancias'), liquidacionesRoutes);
+router.use('/notificaciones', requireModulePermission('configuracion'), notificacionesRoutes);
+router.use('/busqueda', requireAnyModulePermission('ver'), searchRoutes);
+router.use('/catalogo-vehiculos', requireModulePermission('vehiculos'), vehicleCatalogRoutes);
 
 module.exports = router;

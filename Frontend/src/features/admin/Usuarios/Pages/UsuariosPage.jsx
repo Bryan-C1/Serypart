@@ -9,16 +9,15 @@ import { ModalWrapper } from "../Components/ModalWrapper";
 import { ModalFooter } from "../Components/ModalFooter";
 import { FormUsuario } from "../Components/FormUsuario";
 import { DetailField } from "../Components/DetailField";
-import { getRolNombre } from "../../Roles/Services/rolesData";
 
 export default function UsuariosPage() {
   const {
-    loading, error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    loading, error, searchTerm, filterEstado, showFilters, setShowFilters, sortDirection,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedUsuarios, paginatedUsuarios, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
     selectedUsuario, formData, setFormData,
-    handleSearchChange, handleFilterChange, handleSortChange, clearFilters,
+    handleSearchChange, handleFilterChange, handleSortToggle, clearFilters,
     openCreate, openEdit, openVerDetalles, openEliminar,
     handleGuardarNuevo, handleGuardarEdicion, handleConfirmarEliminar,
     handleToggleEstado, loadUsuarios, closeAll,
@@ -46,8 +45,8 @@ export default function UsuariosPage() {
         <SearchFilterBar
           searchTerm={searchTerm}
           onSearchChange={handleSearchChange}
-          sortBy={sortBy}
-          onSortChange={handleSortChange}
+          sortDirection={sortDirection}
+          onSortToggle={handleSortToggle}
           showFilters={showFilters}
           onToggleFilters={setShowFilters}
           filterContent={<FilterPanel filterEstado={filterEstado} onFilterChange={handleFilterChange} onSelect={() => setShowFilters(false)} onClear={clearFilters} />}
@@ -99,7 +98,7 @@ export default function UsuariosPage() {
             <DetailField label="Correo" value={selectedUsuario.email} />
             <DetailField label="Teléfono" value={selectedUsuario.telefono} />
             <DetailField label="Dirección" value={selectedUsuario.direccion} />
-            <DetailField label="Rol" value={getRolNombre(selectedUsuario.id_rol)} />
+            <DetailField label="Rol" value={selectedUsuario.rol_nombre || "Sin rol"} />
             <DetailField label="Estado" value={selectedUsuario.estado === "anulado" ? "Anulado" : selectedUsuario.estado === "inactivo" ? "Inactivo" : "Activo"} />
           </div>
           <div className="mt-6 flex justify-end gap-3 pt-4 border-t border-border">
