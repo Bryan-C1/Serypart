@@ -60,8 +60,10 @@ la migración conserva y actualiza las referencias del ID legado `0`.
 Aplica `migrations/018_mecanicos_ubicacion.sql` para guardar la ciudad y la
 región de Antioquia de cada mecánico. Después, aplica
 `migrations/019_eliminar_departamento_mecanicos.sql` para quitar el departamento
-duplicado de `mecanicos`; el departamento permanece en `usuarios` como parte de
-la ubicación del usuario.
+duplicado de `mecanicos`. Aplica luego
+`migrations/020_mecanicos_ubicacion_en_usuarios.sql` para guardar municipio y
+región en `usuarios` y dejar la tabla `mecanicos` sin columnas de ubicación.
+Departamento y municipio permanecen como campos separados en `usuarios`.
 El dashboard de administración consulta `GET /api/liquidaciones/resumen?desde=AAAA-MM-DD&hasta=AAAA-MM-DD`.
 El resumen utiliza las tablas existentes: cuenta una liquidación por venta no cancelada
 con servicios asociada a un mecánico y a un día con asistencia, suma sus subtotales
