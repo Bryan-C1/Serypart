@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const { adjustRepuestoStock } = require('../utils/repuestos-stock');
 const { addVehicleHistory } = require('../services/vehicle-history.service');
 const { addNotification } = require('../services/notifications.service');
 
@@ -220,11 +221,8 @@ async function getVenta(connection, id) {
 
 async function insertItems(connection, saleId, items) {
   for (const item of items) {
-    const [result] = await connection.query(
-      'UPDATE repuestos SET stock = stock - ? WHERE id_repuesto = ? AND stock >= ?',
-      [item.cantidad, item.id_repuesto, item.cantidad]
-    );
-    if (result.affectedRows === 0) {
+    const updated = await adjustRepuestoStock(connection, item.id_repuesto, -item.cantidad);
+    if (!updated) {
       throw new Error(`No hay stock suficiente para el repuesto ${item.id_repuesto}.`);
     }
     await connection.query(
@@ -365,10 +363,7 @@ async function update(id, data) {
     );
     if (existingSales[0].estado !== 'cancelada') {
       for (const item of existingItems) {
-        await connection.query(
-          'UPDATE repuestos SET stock = stock + ? WHERE id_repuesto = ?',
-          [item.cantidad, item.id_repuesto]
-        );
+        await adjustRepuestoStock(connection, item.id_repuesto, Number(item.cantidad));
       }
     }
     await connection.query('DELETE FROM detalle_venta WHERE id_venta = ?', [id]);
