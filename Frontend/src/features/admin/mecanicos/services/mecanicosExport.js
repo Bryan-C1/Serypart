@@ -14,7 +14,6 @@ export async function exportMecanicosToExcel(mecanicos) {
     { header: "Teléfono", key: "telefono", width: 18 },
     { header: "Dirección", key: "direccion", width: 32 },
     { header: "Municipio", key: "municipio", width: 22 },
-    { header: "Departamento", key: "departamento", width: 22 },
     { header: "Correo electrónico", key: "email", width: 30 },
     { header: "Especialidad", key: "especialidad", width: 20 },
     { header: "Estado", key: "estado", width: 16 },
@@ -27,7 +26,6 @@ export async function exportMecanicosToExcel(mecanicos) {
     telefono: mecanico.telefono,
     direccion: mecanico.direccion,
     municipio: mecanico.ciudad,
-    departamento: mecanico.departamento,
     email: mecanico.email,
     especialidad: mecanico.especialidad,
     estado: estadoConfig[mecanico.estado]?.label || mecanico.estado,
@@ -46,7 +44,7 @@ export async function exportMecanicosToExcel(mecanicos) {
     pattern: "solid",
     fgColor: { argb: "FF334155" },
   };
-  worksheet.autoFilter = { from: "A1", to: `K${worksheet.rowCount}` };
+  worksheet.autoFilter = { from: "A1", to: `J${worksheet.rowCount}` };
 
   const buffer = await workbook.xlsx.writeBuffer();
   const blob = new Blob([buffer], {

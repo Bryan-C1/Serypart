@@ -54,7 +54,6 @@ export function LiquidacionesPanel({
 
     setLoading(true);
     setError("");
-    onSummaryChange?.(null);
     onRangeLabelChange?.(`${formatDate(range.desde)} - ${formatDate(range.hasta)}`);
     getResumenLiquidaciones(range)
       .then((result) => {
@@ -92,7 +91,7 @@ export function LiquidacionesPanel({
         </div>
       )}
 
-      {loading ? (
+      {loading && !summary ? (
         <div role="status" className="py-6 text-center text-sm text-muted-foreground">
           Cargando liquidaciones...
         </div>
