@@ -13,7 +13,7 @@ import { MODULOS, ACCIONES } from "../Services/rolesData";
 
 export default function RolesPage() {
   const {
-    searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
+    error, searchTerm, filterEstado, showFilters, setShowFilters, sortBy,
     currentPage, setCurrentPage, totalPages, startIndex, endIndex,
     sortedRoles, paginatedRoles, stats,
     showModal, showDetailModal, showEditModal, showDeleteModal,
@@ -53,6 +53,12 @@ export default function RolesPage() {
           onExport={handleExportar}
           filterContent={<FilterPanel filterEstado={filterEstado} onFilterChange={handleFilterChange} onSelect={() => setShowFilters(false)} onClear={clearFilters} />}
         />
+
+        {error && (
+          <p role="alert" className="mb-4 text-sm text-destructive">
+            {error}
+          </p>
+        )}
 
         <RolesTable
           roles={paginatedRoles}
