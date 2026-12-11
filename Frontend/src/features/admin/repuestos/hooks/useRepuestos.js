@@ -6,265 +6,284 @@ import {
   getMarcasRepuesto,
   getRepuestos,
   updateRepuesto,
+  deleteRepuesto,
 } from "../services/repuestosService";
 
 const itemsPerPage = 8;
 
+function getStockStatus(stock, minStock) {
+  if (stock === 0) return "agotado";
+  if (stock <= minStock) return "bajo_stock";
+  return "disponible";
+}
+
+function validateForm(formData) {
+  const nombre = String(formData.nombre || "").trim();
+  if (String(formData.precio_unitario ?? "").trim() === "") return "Ingresa un precio unitario.";
+  const precio = Number(formData.precio_unitario);
+  const stock = Number(formData.stock);
+  const stockMinimo = Number(formData.stock_minimo);
+  if (!nombre) return "El nombre del repuesto es obligatorio.";
+  if (nombre.length > 150) return "El nombre no puede superar 150 caracteres.";
+  if (!Number.isFinite(precio) || precio < 0) return "Ingresa un precio unitario válido.";
+  if (!Number.isInteger(stock) || stock < 0) return "El stock debe ser un entero no negativo.";
+  if (!Number.isInteger(stockMinimo) || stockMinimo < 0) return "El stock mínimo debe ser un entero no negativo.";
+  if (String(formData.referencia || "").length > 100) return "La referencia no puede superar 100 caracteres.";
+  return "";
+}
+
 export function useRepuestos() {
   const [repuestos, setRepuestos] = useState([]);
   const [marcas, setMarcas] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
   const [filterEstado, setFilterEstado] = useState("todos");
   const [showFilter, setShowFilter] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showMarcaModal, setShowMarcaModal] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
-  const [showAnularModal, setShowAnularModal] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedRepuesto, setSelectedRepuesto] = useState(null);
-  const [formData, setFormData] = useState(emptyForm);
+  const [formData, setFormData] = useState({ ...emptyForm });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
 
-  const loadRepuestos = useCallback(async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError("");
+    setSuccessMessage("");
     try {
-      const [repuestoRows, marcaRows] = await Promise.all([
-        getRepuestos(),
-        getMarcasRepuesto(),
-      ]);
+      const [repuestoRows, brandRows] = await Promise.all([getRepuestos(), getMarcasRepuesto()]);
       setRepuestos(repuestoRows);
-      setMarcas(marcaRows);
+      setMarcas(brandRows);
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || "No fue posible cargar el inventario.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadRepuestos();
-  }, [loadRepuestos]);
+    loadData();
+  }, [loadData]);
 
-  const filteredRepuestos = repuestos.filter(repuesto => {
+  const filteredRepuestos = repuestos.filter((repuesto) => {
+    const search = searchTerm.toLowerCase();
     const matchSearch =
-      repuesto.nombre.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      repuesto.descripcion.toLowerCase().includes(searchTerm.toLowerCase());
+      String(repuesto.nombre || "").toLowerCase().includes(search) ||
+      String(repuesto.descripcion || "").toLowerCase().includes(search) ||
+      String(repuesto.referencia || "").toLowerCase().includes(search);
     const matchEstado = filterEstado === "todos"
-      ? repuesto.estado !== "anulado"
-      : filterEstado === "anulados"
-        ? repuesto.estado === "anulado"
-        : repuesto.estado === filterEstado;
+      || repuesto.estado === filterEstado;
     return matchSearch && matchEstado;
   });
 
-  const totalPages = Math.max(
-    Math.ceil(filteredRepuestos.length / itemsPerPage),
-    1,
-  );
+  const totalPages = Math.max(Math.ceil(filteredRepuestos.length / itemsPerPage), 1);
   const startIndex = (currentPage - 1) * itemsPerPage;
-  const endIndex = startIndex + itemsPerPage;
+  const endIndex = Math.min(startIndex + itemsPerPage, filteredRepuestos.length);
   const paginatedRepuestos = filteredRepuestos.slice(startIndex, endIndex);
-
   const lowStockCount = repuestos.filter(
-    r => r.estado === "bajo_stock" || r.estado === "agotado",
+    (repuesto) => repuesto.estado === "bajo_stock" || repuesto.estado === "agotado",
   ).length;
-
-  const calcularEstado = (stock, minStock) => {
-    if (stock === 0) return "agotado";
-    if (stock <= minStock) return "bajo_stock";
-    return "disponible";
-  };
 
   const handleNuevo = () => {
     setError("");
-    setFormData(emptyForm);
+    setFormData({ ...emptyForm });
     setShowModal(true);
   };
 
   const handleGuardarNuevo = async () => {
-    if (!formData.nombre.trim()) return;
+    const validationError = validateForm(formData);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    setSaving(true);
     setError("");
+    setSuccessMessage("");
     try {
-      const repuesto = await createRepuesto({
+      const created = await createRepuesto({
         ...formData,
-        estado: calcularEstado(Number(formData.stock), Number(formData.stock_minimo)),
+        nombre: formData.nombre.trim(),
+        estado: getStockStatus(Number(formData.stock), Number(formData.stock_minimo)),
       });
-      setRepuestos((current) => [...current, repuesto]);
+      setRepuestos((current) => [...current, created]);
+      setSuccessMessage("El repuesto se creó correctamente.");
       setShowModal(false);
+      setCurrentPage(1);
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || "No fue posible guardar el repuesto.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleVerDetalles = repuesto => {
+  const handleVerDetalles = (repuesto) => {
     setSelectedRepuesto(repuesto);
     setShowDetailModal(true);
   };
 
-  const handleEditar = repuesto => {
-    setError("");
+  const handleEditar = (repuesto) => {
     setSelectedRepuesto(repuesto);
     setFormData({
-      nombre: repuesto.nombre,
-      descripcion: repuesto.descripcion,
-      id_marca_repuesto: repuesto.id_marca_repuesto,
-      precio_unitario: repuesto.precio_unitario,
-      stock: repuesto.stock,
-      stock_minimo: repuesto.stock_minimo,
-      estado: repuesto.estado,
+      ...repuesto,
+      referencia: repuesto.referencia || "",
     });
+    setError("");
     setShowDetailModal(false);
     setShowEditModal(true);
   };
 
-  const handleCambiarEstado = async (repuesto, estado) => {
-    if (!repuesto || repuesto.estado === "anulado") return;
-    setError("");
-    try {
-      const updated = await updateRepuesto(repuesto.id_repuesto, { ...repuesto, estado });
-      setRepuestos((current) => current.map((item) =>
-        item.id_repuesto === updated.id_repuesto ? updated : item
-      ));
-    } catch (requestError) {
-      setError(requestError.message);
+  const saveRepuesto = async (values, successCallback) => {
+    const validationError = validateForm(values);
+    if (validationError) {
+      setError(validationError);
+      return null;
     }
-  };
-  const handleReactivar = async (repuesto) => {
-    const estado = calcularEstado(repuesto.stock, repuesto.stock_minimo);
+    setSaving(true);
     setError("");
     try {
-      const updated = await updateRepuesto(repuesto.id_repuesto, { ...repuesto, estado });
-      setRepuestos((current) => current.map((item) => item.id_repuesto === updated.id_repuesto
-        ? updated
-        : item));
-      if (filterEstado === "anulados") setFilterEstado("todos");
-      setCurrentPage(1);
+      const updated = await updateRepuesto(values.id_repuesto, {
+        ...values,
+        estado: values.estado || getStockStatus(Number(values.stock), Number(values.stock_minimo)),
+      });
+      setRepuestos((current) => current.map((item) => item.id_repuesto === updated.id_repuesto ? updated : item));
+      setSuccessMessage("El repuesto se actualizó correctamente.");
+      successCallback?.(updated);
+      return updated;
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || "No fue posible actualizar el repuesto.");
+      return null;
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleGuardarEdicion = async () => {
-    if (!selectedRepuesto || !formData.nombre.trim()) return;
-    setError("");
-    try {
-      const updated = await updateRepuesto(selectedRepuesto.id_repuesto, {
-        ...formData,
-        estado: selectedRepuesto.estado === "anulado" ? "anulado" : formData.estado,
-      });
-      setRepuestos((current) => current.map((item) =>
-        item.id_repuesto === updated.id_repuesto ? updated : item
-      ));
-      setShowEditModal(false);
-    } catch (requestError) {
-      setError(requestError.message);
-    }
-  };
-
-  const handleAnular = repuesto => {
-    setError("");
-    setSelectedRepuesto(repuesto);
-    setShowAnularModal(true);
-  };
-
-  const handleConfirmarAnular = async () => {
     if (!selectedRepuesto) return;
+    const updated = await saveRepuesto({
+      ...formData,
+      id_repuesto: selectedRepuesto.id_repuesto,
+      estado: getStockStatus(Number(formData.stock), Number(formData.stock_minimo)),
+    });
+    if (updated) setShowEditModal(false);
+  };
+
+  const handleEliminar = (repuesto) => {
+    setSelectedRepuesto(repuesto);
     setError("");
+    setShowDeleteModal(true);
+  };
+
+  const handleConfirmarEliminar = async () => {
+    if (!selectedRepuesto || selectedRepuesto.asociado) return;
+    setSaving(true);
+    setError("");
+    setSuccessMessage("");
     try {
-      const updated = await updateRepuesto(selectedRepuesto.id_repuesto, {
-        ...selectedRepuesto,
-        estado: "anulado",
-      });
-      setRepuestos((current) => current.map((item) =>
-        item.id_repuesto === updated.id_repuesto ? updated : item
-      ));
-      setShowAnularModal(false);
+      await deleteRepuesto(selectedRepuesto.id_repuesto);
+      setRepuestos((current) => current.filter((item) => item.id_repuesto !== selectedRepuesto.id_repuesto));
+      setShowDeleteModal(false);
+      setSelectedRepuesto(null);
+      setSuccessMessage("El repuesto se eliminó correctamente.");
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || "No fue posible eliminar el repuesto.");
+    } finally {
+      setSaving(false);
     }
   };
 
   const closeAll = () => {
     setShowModal(false);
-    setShowAnularModal(false);
+    setShowDeleteModal(false);
     setShowEditModal(false);
     setShowDetailModal(false);
     setSelectedRepuesto(null);
     setError("");
+    setSuccessMessage("");
   };
 
-  const getMarcaNombre = id =>
-    marcas.find(m => m.id === Number(id))?.nombre || "—";
+  const getMarcaNombre = (id) => marcas.find((marca) => marca.id === Number(id))?.nombre || "—";
 
-  const handleAgregarMarca = async nombre => {
-    if (!nombre.trim()) {
+  const handleAgregarMarca = async (nombre) => {
+    const trimmedName = nombre.trim();
+    if (!trimmedName) {
       setError("Escribe el nombre de la marca.");
       return;
     }
+    setSaving(true);
     setError("");
     try {
-      const marca = await createMarcaRepuesto(nombre);
-      setMarcas((current) => [...current, marca]);
+      const brand = await createMarcaRepuesto(trimmedName);
+      setMarcas((current) => [...current, brand]);
       setShowMarcaModal(false);
     } catch (requestError) {
-      setError(requestError.message);
+      setError(requestError.message || "No fue posible guardar la marca.");
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleSearchChange = value => {
+  const handleSearchChange = (value) => {
     setSearchTerm(value);
     setCurrentPage(1);
   };
 
-  const handleFilterChange = value => {
+  const handleFilterChange = (value) => {
     setFilterEstado(value);
     setCurrentPage(1);
   };
 
+  const handleExportar = () => {
+    const escapeCsv = (value) => `"${String(value ?? "").replaceAll('"', '""')}"`;
+    const estadoLabels = {
+      disponible: "Disponible",
+      bajo_stock: "Stock Bajo",
+      agotado: "Agotado",
+    };
+    const headers = [
+      "Nombre",
+      "Referencia",
+      "Descripción",
+      "Marca",
+      "Stock",
+      "Stock mínimo",
+      "Precio unitario",
+      "Estado",
+    ];
+    const rows = filteredRepuestos.map((repuesto) => [
+      repuesto.nombre,
+      repuesto.referencia,
+      repuesto.descripcion,
+      getMarcaNombre(repuesto.id_marca_repuesto),
+      repuesto.stock,
+      repuesto.stock_minimo,
+      repuesto.precio_unitario,
+      estadoLabels[repuesto.estado] || repuesto.estado,
+    ].map(escapeCsv).join(","));
+    const csv = [headers.map(escapeCsv).join(","), ...rows].join("\r\n");
+    const blob = new Blob(["\ufeff", csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "repuestos.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
+  };
+
   return {
-    repuestos,
-    marcas,
-    loading,
-    error,
-    loadRepuestos,
-    getMarcaNombre,
-    searchTerm,
-    setSearchTerm,
-    filteredRepuestos,
-    lowStockCount,
-    filterEstado,
-    showFilter,
-    setShowFilter,
-    showModal,
-    showMarcaModal,
-    setShowMarcaModal,
-    showAnularModal,
-    showEditModal,
-    showDetailModal,
-    selectedRepuesto,
-    formData,
-    setFormData,
-    currentPage,
-    setCurrentPage,
-    totalPages,
-    startIndex,
-    endIndex,
-    paginatedRepuestos,
-    handleNuevo,
-    handleGuardarNuevo,
-    handleVerDetalles,
-    handleEditar,
-    handleCambiarEstado,
-    handleReactivar,
-    handleGuardarEdicion,
-    handleAnular,
-    handleConfirmarAnular,
-    handleAgregarMarca,
-    closeAll,
-    handleSearchChange,
-    handleFilterChange,
+    repuestos, marcas, getMarcaNombre, searchTerm, filteredRepuestos, lowStockCount,
+    filterEstado, showFilter, setShowFilter, showModal, showMarcaModal, setShowMarcaModal,
+    showDeleteModal, showEditModal, showDetailModal, selectedRepuesto, formData, setFormData,
+    currentPage, setCurrentPage, totalPages, startIndex, endIndex, paginatedRepuestos,
+    loading, saving, error, successMessage, setError, loadData,
+    handleNuevo, handleGuardarNuevo, handleVerDetalles, handleEditar,
+    handleGuardarEdicion, handleEliminar, handleConfirmarEliminar,
+    handleAgregarMarca, closeAll, handleSearchChange, handleFilterChange, handleExportar,
   };
 }

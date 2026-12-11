@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const AgendamientoModel = require('./agendamiento.model');
+const { adjustRepuestoStock } = require('../utils/repuestos-stock');
 
 const TABLE = 'clientes';
 const PK = 'id_cliente';
@@ -90,13 +91,8 @@ async function restoreCascade(connection, clientId) {
       [sale.id_registro, clientId]
     );
     for (const item of items) {
-      const [result] = await connection.query(
-        `UPDATE repuestos
-            SET stock = stock - ?
-          WHERE id_repuesto = ? AND stock >= ?`,
-        [item.cantidad, item.id_repuesto, item.cantidad]
-      );
-      if (result.affectedRows === 0) {
+      const updated = await adjustRepuestoStock(connection, item.id_repuesto, -Number(item.cantidad));
+      if (!updated) {
         throw new Error(`No hay stock suficiente para reactivar la venta ${sale.id_registro}.`);
       }
     }
@@ -199,10 +195,7 @@ async function annulRelatedRecords(connection, clientId) {
       saleIds
     );
     for (const item of stockByPart) {
-      await connection.query(
-        'UPDATE repuestos SET stock = stock + ? WHERE id_repuesto = ?',
-        [item.cantidad, item.id_repuesto]
-      );
+      await adjustRepuestoStock(connection, item.id_repuesto, Number(item.cantidad));
     }
     await connection.query(
       `UPDATE venta SET estado = 'cancelada' WHERE id_venta IN (${placeholders})`,

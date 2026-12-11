@@ -1,29 +1,21 @@
-import { Package, Eye, Edit, Ban } from "lucide-react";
-import { useState } from "react";
-import { StatusConfirmModal } from "../../components/StatusConfirmModal";
-import { EntityStatusSelect } from "../../components/EntityStatusSelect";
+import { Package, Eye, Edit, Trash2 } from "lucide-react";
 
 export function RepuestosTable({
   repuestos,
   getMarcaNombre,
   onVerDetalles,
   onEditar,
-  onAnular,
-  onReactivar,
-  onCambiarEstado,
+  onEliminar,
 }) {
-  const [pendingReactivation, setPendingReactivation] = useState(null);
   const estadoLabel = {
     disponible: "Disponible",
     bajo_stock: "Stock Bajo",
     agotado: "Agotado",
-    anulado: "Anulado",
   };
   const estadoClass = {
     disponible: "bg-success !text-white",
     bajo_stock: "bg-warning !text-black",
     agotado: "bg-destructive !text-white",
-    anulado: "bg-muted text-muted-foreground",
   };
   return (
     <div className="overflow-x-auto">
@@ -52,8 +44,7 @@ export function RepuestosTable({
             repuestos.map(repuesto => (
               <tr
                 key={repuesto.id_repuesto}
-                onClick={() => onVerDetalles(repuesto)}
-                className="cursor-pointer hover:bg-accent/50 transition-colors">
+                className="hover:bg-accent/50 transition-colors">
                 <td className="py-4" onClick={(event) => event.stopPropagation()}>
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center">
@@ -92,32 +83,9 @@ export function RepuestosTable({
                   ${Number(repuesto.precio_unitario).toFixed(2)}
                 </td>
                 <td className="py-4">
-                  <EntityStatusSelect
-                    value={repuesto.estado}
-                    ariaLabel={`Estado de ${repuesto.nombre}`}
-                    options={[
-                      { value: "disponible", label: estadoLabel.disponible, className: estadoClass.disponible },
-                      { value: "bajo_stock", label: estadoLabel.bajo_stock, className: estadoClass.bajo_stock },
-                      { value: "agotado", label: estadoLabel.agotado, className: estadoClass.agotado },
-                      ...(repuesto.estado === "anulado"
-                        ? [{ value: "anulado", label: estadoLabel.anulado, className: estadoClass.anulado, disabled: true }]
-                        : []),
-                    ]}
-                    disabled={repuesto.estado === "anulado"}
-                    onChange={estado => onCambiarEstado(repuesto, estado)}
-                  />
-                  {repuesto.estado === "anulado" && (
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setPendingReactivation(repuesto);
-                      }}
-                      className="mt-2 text-sm text-primary hover:underline"
-                    >
-                      Reactivar
-                    </button>
-                  )}
+                  <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${estadoClass[repuesto.estado] || "bg-muted text-muted-foreground"}`}>
+                    {estadoLabel[repuesto.estado] || repuesto.estado}
+                  </span>
                 </td>
                 <td className="py-4">
                   <div className="flex items-center justify-end gap-2" onClick={(event) => event.stopPropagation()}>
@@ -133,11 +101,11 @@ export function RepuestosTable({
                       title="Editar">
                       <Edit className="w-4 h-4" />
                     </button>
-                    {repuesto.estado !== "anulado" && <button
-                      onClick={() => onAnular(repuesto)}
+                    {!repuesto.asociado && <button
+                      onClick={() => onEliminar(repuesto)}
                       className="p-2 hover:bg-destructive/10 text-destructive rounded-lg transition-colors"
-                      title="Anular">
-                      <Ban className="w-4 h-4" />
+                      title="Eliminar repuesto">
+                      <Trash2 className="w-4 h-4" />
                     </button>}
                   </div>
                 </td>
@@ -146,19 +114,6 @@ export function RepuestosTable({
           )}
         </tbody>
       </table>
-      <StatusConfirmModal
-        item={pendingReactivation}
-        entityName={pendingReactivation?.nombre}
-        isActive={false}
-        title="Reactivar repuesto"
-        actionText="reactivar"
-        actionLabel="Activar"
-        onCancel={() => setPendingReactivation(null)}
-        onConfirm={() => {
-          onReactivar(pendingReactivation);
-          setPendingReactivation(null);
-        }}
-      />
     </div>
   );
 }

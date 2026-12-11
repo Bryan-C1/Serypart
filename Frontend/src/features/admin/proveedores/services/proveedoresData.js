@@ -7,7 +7,8 @@ export const initialProveedores = [
 ];
 
 export const emptyForm = {
-  nombre_empresa: "", nombre_cliente: "", nit: "", email: "", telefono: "", direccion: "", estado: "activo",
+  nombre_empresa: "", nombre_cliente: "", nit: "", tipo_documento: "NIT", tipo_persona: "juridica",
+  email: "", telefono: "", direccion: "", notas: "", estado: "activo",
 };
 
 export function getProveedorNombre(id) {

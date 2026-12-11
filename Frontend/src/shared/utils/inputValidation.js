@@ -16,6 +16,13 @@ export const onlyPlate = (value) => value.replace(/[^A-Za-z0-9-]/g, "").toUpperC
 
 export const onlyNit = (value) => value.replace(/[^\d-]/g, "");
 
+export const sanitizeDocumentNumber = (documentType, value) => {
+  const type = String(documentType || "NIT").toUpperCase();
+  if (type === "PASAPORTE") return String(value || "").replace(/[^A-Za-z0-9]/g, "").slice(0, 20);
+  if (["CC", "CE", "NIT", "PPT"].includes(type)) return String(value || "").replace(/\D/g, "").slice(0, 30);
+  return String(value || "").replace(/\D/g, "").slice(0, 30);
+};
+
 const getValidationMessage = (field) => {
   if (field.validity.valueMissing) return "Este campo es obligatorio.";
   if (field.validity.typeMismatch) {

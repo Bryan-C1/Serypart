@@ -1,9 +1,8 @@
-import { onlyLetters } from "../../../../shared/utils/inputValidation";
 import { SearchableSelect } from "../../../../shared/ui/searchable-select";
 
 export function FormRepuesto({ formData, setFormData, marcas }) {
   const field = (key) => (e) => {
-    const value = e.target.type === "number" ? Number(e.target.value) : key === "nombre" ? onlyLetters(e.target.value) : e.target.value;
+    const value = e.target.type === "number" && e.target.value !== "" ? Number(e.target.value) : e.target.value;
     setFormData((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -16,7 +15,8 @@ export function FormRepuesto({ formData, setFormData, marcas }) {
             type="text"
             value={formData.nombre}
             onChange={field("nombre")}
-            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü\s'-]+"
+            maxLength={150}
+            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9\s.'()/-]+"
             placeholder="Ej: Filtro de Aceite Premium"
             required
             className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
@@ -33,8 +33,19 @@ export function FormRepuesto({ formData, setFormData, marcas }) {
           </SearchableSelect>
         </div>
         <div>
+          <label className="block text-sm font-medium mb-2">Referencia</label>
+          <input
+            type="text"
+            value={formData.referencia || ""}
+            onChange={field("referencia")}
+            maxLength={100}
+            placeholder="Ej: REF-123"
+            className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
+          />
+        </div>
+        <div>
           <label className="block text-sm font-medium mb-2">Precio Unitario ($) *</label>
-          <input type="number" min="0" step="0.01" inputMode="decimal" value={formData.precio_unitario} onChange={field("precio_unitario")} placeholder="0.00" required className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
+          <input type="number" min="1" step="0.01" inputMode="decimal" value={formData.precio_unitario} onChange={field("precio_unitario")} placeholder="1.00" required className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
         </div>
         <div>
           <label className="block text-sm font-medium mb-2">Stock Actual</label>
@@ -62,19 +73,10 @@ export function FormRepuesto({ formData, setFormData, marcas }) {
             className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
           />
         </div>
-        <div>
-          <label className="block text-sm font-medium mb-2">Estado</label>
-          <SearchableSelect value={formData.estado} onChange={field("estado")} searchable={false} className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring">
-            <option value="disponible">Disponible</option>
-            <option value="bajo_stock">Stock Bajo</option>
-            <option value="agotado">Agotado</option>
-            {formData.estado === "anulado" && <option value="anulado" disabled>Anulado</option>}
-          </SearchableSelect>
+        <div className="md:col-span-2">
+          <label className="block text-sm font-medium mb-2">Descripción</label>
+          <textarea value={formData.descripcion || ""} onChange={field("descripcion")} rows={3} maxLength={500} className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring resize-none" />
         </div>
-      </div>
-      <div>
-        <label className="block text-sm font-medium mb-2">Descripción</label>
-        <textarea value={formData.descripcion} onChange={field("descripcion")} rows={3} className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring resize-none" />
       </div>
     </div>
   );

@@ -13,7 +13,7 @@ async function getById(req, res, next) {
     if (!row) return res.status(404).json({ message: 'No encontrado' });
     res.json(row);
   } catch (err) { next(err); }
-}
+} 
 
 async function create(req, res, next) {
   try {
@@ -32,9 +32,9 @@ async function update(req, res, next) {
 
 async function remove(req, res, next) {
   try {
-    const deleted = await ProveedorModel.remove(req.params.id);
-    if (!deleted) return res.status(404).json({ message: 'No encontrado' });
-    res.status(204).send();
+    const result = await ProveedorModel.remove(req.params.id);
+    if (!result) return res.status(404).json({ message: 'No encontrado' });
+    return res.status(204).send();
   } catch (err) { next(err); }
 }
 

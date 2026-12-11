@@ -7,7 +7,7 @@ export const initialRepuestos = [
 ];
 
 export const emptyForm = {
-  nombre: "", descripcion: "", id_marca_repuesto: 1, precio_unitario: 0, stock: 0, stock_minimo: 10, estado: "disponible",
+  nombre: "", descripcion: "", referencia: "", id_marca_repuesto: "", precio_unitario: "", stock: 0, stock_minimo: 10, estado: "disponible",
 };
 
 export const marcasRepuesto = [
