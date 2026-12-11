@@ -30,27 +30,29 @@ export function FormMecanico({ formData, setFormData }) {
     };
   }, [reloadLocations]);
 
-  const field = (key) => (event) => {
-    const value = event.target.value;
+  const field = (key) => (e) =>
+    setFormData((prev) => ({ ...prev, [key]: key === "nombre" || key === "apellido" ? onlyLetters(e.target.value) : key === "numeroDocumento" || key === "telefono" ? onlyDigits(e.target.value).slice(0, 10) : e.target.value }));
+  const handleDepartmentChange = (event) => {
+    setSelectedMunicipalityKey("");
     setFormData((previous) => ({
       ...previous,
-      [key]: key === "nombre" || key === "apellido"
-        ? onlyLetters(value).slice(0, 30)
-        : key === "numeroDocumento"
-          ? previous.tipoDocumento === "CC" || previous.tipoDocumento === "CE"
-            ? onlyDigits(value).slice(0, previous.tipoDocumento === "CC" ? 10 : 7)
-            : previous.tipoDocumento === "NIT"
-              ? value.replace(/[^0-9.-]/g, "").slice(0, 14)
-              : value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 9)
-          : key === "telefono"
-            ? onlyDigits(value).slice(0, 10)
-            : key === "direccion"
-              ? value.slice(0, 255)
-              : key === "email"
-                ? value.slice(0, 50)
-                : value,
+      departamento: event.target.value,
+      ciudad: "",
     }));
   };
+  const handleMunicipalityChange = (event) => {
+    const selectedMunicipality = municipalities.find((item) => `${item.department}|${item.name}` === event.target.value);
+    setSelectedMunicipalityKey(selectedMunicipality ? event.target.value : "");
+    setFormData((previous) => ({
+      ...previous,
+      ciudad: selectedMunicipality?.name || "",
+    }));
+  };
+  const selectedMunicipality = municipalities.find((item) =>
+    `${item.department}|${item.name}` === selectedMunicipalityKey
+  );
+  const departments = [...new Set(municipalities.map((item) => item.department))]
+    .sort((first, second) => first.localeCompare(second, "es"));
 
   const inputCls = "w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring";
   const tipoDocumento = formData.tipoDocumento || "CC";
@@ -149,31 +151,45 @@ export function FormMecanico({ formData, setFormData }) {
           </SearchableSelect>
         </div>
         <div>
-          <label className="block text-sm font-medium mb-2">Municipio</label>
+          <label className="block text-sm font-medium mb-2">Departamento</label>
           <SearchableSelect
-            value={municipioSeleccionado}
-            onChange={(event) => {
-              const municipio = municipalities.find(
-                (item) => `${item.department}|${item.name}` === event.target.value,
-              );
-              setFormData((previous) => ({
-                ...previous,
-                ciudad: municipio?.name || "",
-                departamento: municipio?.department || "",
-                regionAntioquia: municipio?.department === "Antioquia"
-                  ? previous.regionAntioquia || "Valle de Aburrá"
-                  : "",
-              }));
-            }}
+            value={formData.departamento || ""}
+            onChange={handleDepartmentChange}
             disabled={locationsLoading || Boolean(locationsError)}
             className={inputCls}
           >
-            <option value="">{locationsLoading ? "Cargando municipios..." : "Seleccionar..."}</option>
-            {municipalities.map((municipality) => (
-              <option key={`${municipality.department}|${municipality.name}`} value={`${municipality.department}|${municipality.name}`}>
-                {municipality.name} - {municipality.department}
-              </option>
+            <option value="">{locationsLoading ? "Cargando departamentos..." : "Seleccionar..."}</option>
+            {departments.map((department) => (
+              <option key={department} value={department}>{department}</option>
             ))}
+          </SearchableSelect>
+          {locationsError && (
+            <p role="alert" className="mt-2 text-sm text-destructive">
+              {locationsError}{" "}
+              <button type="button" onClick={() => setReloadLocations((value) => value + 1)} className="font-medium underline">
+                Reintentar
+              </button>
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="block text-sm font-medium mb-2">Municipio</label>
+          <SearchableSelect
+            value={selectedMunicipality ? `${selectedMunicipality.department}|${selectedMunicipality.name}` : ""}
+            onChange={handleMunicipalityChange}
+            disabled={!formData.departamento || locationsLoading || Boolean(locationsError)}
+            className={inputCls}
+          >
+            <option value="">
+              {formData.departamento ? "Seleccionar..." : "Primero selecciona un departamento"}
+            </option>
+            {municipalities
+              .filter((municipality) => municipality.department === formData.departamento)
+              .map((municipality) => (
+                <option key={`${municipality.department}|${municipality.name}`} value={`${municipality.department}|${municipality.name}`}>
+                  {municipality.name}
+                </option>
+              ))}
           </SearchableSelect>
         </div>
         {formData.departamento === "Antioquia" && (

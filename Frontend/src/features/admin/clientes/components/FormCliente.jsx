@@ -36,18 +36,27 @@ export function FormCliente({ formData, setFormData }) {
 
   const field = (key) => (e) =>
     setFormData((prev) => ({ ...prev, [key]: key === "nombre" || key === "apellido" ? onlyLetters(e.target.value) : key === "numeroDocumento" || key === "telefono" ? onlyDigits(e.target.value).slice(0, 10) : e.target.value }));
+  const handleDepartmentChange = (event) => {
+    setSelectedMunicipalityKey("");
+    setFormData((previous) => ({
+      ...previous,
+      departamento: event.target.value,
+      municipio: "",
+    }));
+  };
   const handleMunicipalityChange = (event) => {
     const selectedMunicipality = municipalities.find((item) => `${item.department}|${item.name}` === event.target.value);
     setSelectedMunicipalityKey(selectedMunicipality ? event.target.value : "");
     setFormData((previous) => ({
       ...previous,
       municipio: selectedMunicipality?.name || "",
-      departamento: "",
     }));
   };
   const selectedMunicipality = municipalities.find((item) =>
     `${item.department}|${item.name}` === selectedMunicipalityKey
   );
+  const departments = [...new Set(municipalities.map((item) => item.department))]
+    .sort((first, second) => first.localeCompare(second, "es"));
 
   return (
     <div className="space-y-4">
@@ -82,18 +91,16 @@ export function FormCliente({ formData, setFormData }) {
           <input type="text" value={formData.direccion} onChange={field("direccion")} className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring" />
         </div>
         <div>
-          <label className="block text-sm font-medium mb-2">Municipio</label>
+          <label className="block text-sm font-medium mb-2">Departamento</label>
           <SearchableSelect
-            value={selectedMunicipality ? `${selectedMunicipality.department}|${selectedMunicipality.name}` : ""}
-            onChange={handleMunicipalityChange}
+            value={formData.departamento || ""}
+            onChange={handleDepartmentChange}
             disabled={locationsLoading || Boolean(locationsError)}
             className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
           >
-            <option value="">{locationsLoading ? "Cargando municipios..." : "Seleccionar municipio..."}</option>
-            {municipalities.map((municipality) => (
-              <option key={`${municipality.department}|${municipality.name}`} value={`${municipality.department}|${municipality.name}`}>
-                {municipality.name}
-              </option>
+            <option value="">{locationsLoading ? "Cargando departamentos..." : "Seleccionar departamento..."}</option>
+            {departments.map((department) => (
+              <option key={department} value={department}>{department}</option>
             ))}
           </SearchableSelect>
           {locationsError && (
@@ -106,19 +113,23 @@ export function FormCliente({ formData, setFormData }) {
           )}
         </div>
         <div>
-          <label className="block text-sm font-medium mb-2">Departamento</label>
+          <label className="block text-sm font-medium mb-2">Municipio</label>
           <SearchableSelect
-            value={formData.departamento || ""}
-            onChange={field("departamento")}
-            disabled={!selectedMunicipality || locationsLoading || Boolean(locationsError)}
+            value={selectedMunicipality ? `${selectedMunicipality.department}|${selectedMunicipality.name}` : ""}
+            onChange={handleMunicipalityChange}
+            disabled={!formData.departamento || locationsLoading || Boolean(locationsError)}
             className="w-full px-4 py-2 bg-input-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-ring"
           >
             <option value="">
-              {selectedMunicipality ? "Seleccionar departamento..." : "Primero selecciona un municipio"}
+              {formData.departamento ? "Seleccionar municipio..." : "Primero selecciona un departamento"}
             </option>
-            {selectedMunicipality && (
-              <option value={selectedMunicipality.department}>{selectedMunicipality.department}</option>
-            )}
+            {municipalities
+              .filter((municipality) => municipality.department === formData.departamento)
+              .map((municipality) => (
+                <option key={`${municipality.department}|${municipality.name}`} value={`${municipality.department}|${municipality.name}`}>
+                  {municipality.name}
+                </option>
+              ))}
           </SearchableSelect>
         </div>
         <div>

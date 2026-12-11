@@ -56,8 +56,8 @@ export function ClientesTable({ clientes, onToggleEstado, onVerDetalles, onVerVe
                     {(cliente.municipio || cliente.departamento) && (
                       <span className="text-xs text-muted-foreground capitalize">
                         {cliente.municipio && cliente.departamento
-                          ? `${cliente.municipio} - ${cliente.departamento}`
-                          : cliente.municipio || cliente.departamento}
+                          ? `${cliente.departamento} - ${cliente.municipio}`
+                          : cliente.departamento || cliente.municipio}
                       </span>
                     )}
                   </div>

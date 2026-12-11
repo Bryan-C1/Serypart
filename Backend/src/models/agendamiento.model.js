@@ -502,8 +502,7 @@ async function update(id, data) {
   try {
     await connection.beginTransaction();
     const [existingAppointments] = await connection.query(
-      `SELECT estado, motivo_anulacion, id_mecanico, DATE_FORMAT(fecha_cita, '%Y-%m-%d') AS fecha_cita,
-              TIME_FORMAT(hora_cita, '%H:%i') AS hora_cita
+      `SELECT estado, id_mecanico
          FROM ${TABLE} WHERE ${PK} = ? FOR UPDATE`,
       [id]
     );

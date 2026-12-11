@@ -47,7 +47,7 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
               <tr key={m.id} onClick={() => onVerDetalles(m)} className="cursor-pointer hover:bg-accent/50 transition-colors">
                 <td className="px-2 py-4 text-center text-sm">{m.tipoDocumento || "—"}</td>
                 <td className="px-2 py-4 text-center text-sm">{m.numeroDocumento || "—"}</td>
-                <td className="px-2 py-4 text-center font-medium capitalize">{m.nombre}</td>
+                <td className="px-2 py-4 text-center capitalize">{m.nombre}</td>
                 <td className="px-2 py-4 text-center capitalize">{m.apellido || "—"}</td>
                 <td className="px-2 py-4 text-center">
                   <div className="flex items-center justify-center gap-2 text-sm">
@@ -56,9 +56,18 @@ export function MecanicosTable({ mecanicos, onToggleEstado, onVerDetalles, onEdi
                   </div>
                 </td>
                 <td className="px-2 py-4 text-center text-sm">
-                  <div className="flex items-center justify-center gap-1">
-                    <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
-                    <span className="capitalize">{m.direccion || "—"}</span>
+                  <div className="flex flex-col items-center gap-1">
+                    <div className="flex items-center justify-center gap-1">
+                      <MapPin className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="capitalize">{m.direccion || "—"}</span>
+                    </div>
+                    {(m.ciudad || m.departamento) && (
+                      <span className="text-xs text-muted-foreground capitalize">
+                        {m.ciudad && m.departamento
+                          ? `${m.departamento} - ${m.ciudad}`
+                          : m.departamento || m.ciudad}
+                      </span>
+                    )}
                   </div>
                 </td>
                 <td className="px-2 py-4 text-center text-sm capitalize">{m.ciudad || "—"}</td>
