@@ -107,8 +107,8 @@ export default function MecanicosPage() {
               <DetailField label="Dirección" value={selectedMecanico.direccion || "—"} />
               <DetailField label="Email" value={selectedMecanico.email} />
               <DetailField label="Teléfono" value={selectedMecanico.telefono} />
-              <DetailField label="Municipio" value={selectedMecanico.ciudad || "—"} />
               <DetailField label="Departamento" value={selectedMecanico.departamento || "—"} />
+              <DetailField label="Municipio" value={selectedMecanico.ciudad || "—"} />
               <DetailField label="Especialidad" value={selectedMecanico.especialidad} />
               <DetailField label="Estado" value={estadoConfig[selectedMecanico.estado].label} />
             </div>

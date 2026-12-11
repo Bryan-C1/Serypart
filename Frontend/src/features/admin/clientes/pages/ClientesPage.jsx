@@ -126,8 +126,8 @@ export default function ClientesPage() {
               <DetailField label="Apellido" value={selectedCliente.apellido} className="capitalize" />
               <DetailField label="Teléfono" value={selectedCliente.telefono} />
               <DetailField label="Dirección" value={selectedCliente.direccion} className="capitalize" />
-              <DetailField label="Municipio" value={selectedCliente.municipio} className="capitalize" />
               <DetailField label="Departamento" value={selectedCliente.departamento} className="capitalize" />
+              <DetailField label="Municipio" value={selectedCliente.municipio} className="capitalize" />
               <DetailField label="Estado" value={selectedCliente.estado === "anulado" ? "Anulado" : selectedCliente.estado === "activo" ? "Activo" : "Inactivo"} />
             </div>
           </div>
