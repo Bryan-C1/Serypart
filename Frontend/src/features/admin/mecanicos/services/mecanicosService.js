@@ -19,7 +19,7 @@ function fromApi(mecanico) {
     email: mecanico.email || "",
     telefono: mecanico.telefono || "",
     regionAntioquia: mecanico.region_antioquia
-      || (mecanico.departamento === "Antioquia" ? "Valle de Aburrá" : ""),
+      || ((mecanico.departamento || mecanico.departamento_usuario) === "Antioquia" ? "Valle de Aburrá" : ""),
     especialidad: mecanico.especialidad || "General",
     estado: mecanico.estado || "activo",
     notas: mecanico.notas || "",

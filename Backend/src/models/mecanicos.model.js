@@ -4,7 +4,7 @@ const { getEmailValidation } = require('./mecanicos-email-validation');
 const TABLE = 'mecanicos';
 const PK = 'id_mecanico';
 const MECHANIC_FIELDS = `m.${PK}, m.id_usuario, m.especialidad, m.turno,
-                         m.departamento, m.ciudad, m.region_antioquia,
+                         m.ciudad, m.region_antioquia,
                          u.nombre, u.apellido, u.tipo_documento, u.numero_documento,
                          u.direccion, u.municipio, u.departamento AS departamento_usuario,
                          u.email, u.telefono, u.estado`;
@@ -149,11 +149,11 @@ async function create(data) {
     const departamento = String(data.departamento || 'Antioquia').trim();
     await connection.query(
       `INSERT INTO ${TABLE}
-        (${PK}, id_usuario, especialidad, turno, departamento, ciudad, region_antioquia)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        (${PK}, id_usuario, especialidad, turno, ciudad, region_antioquia)
+       VALUES (?, ?, ?, ?, ?, ?)`,
       [
         mechanicId, userId, data.especialidad || 'General', data.turno || 'Completo',
-        departamento, String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
+        String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
         departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
       ]
     );
@@ -198,10 +198,10 @@ async function update(id, data) {
     );
     const departamento = String(data.departamento || 'Antioquia').trim();
     const mechanicFields = [
-      'especialidad = ?', 'turno = ?', 'departamento = ?', 'ciudad = ?', 'region_antioquia = ?',
+      'especialidad = ?', 'turno = ?', 'ciudad = ?', 'region_antioquia = ?',
     ];
     const mechanicValues = [
-      data.especialidad || 'General', data.turno || 'Completo', departamento,
+      data.especialidad || 'General', data.turno || 'Completo',
       String(data.ciudad || (departamento === 'Antioquia' ? 'Medellín' : '')).trim(),
       departamento === 'Antioquia' ? data.region_antioquia || 'Valle de Aburrá' : null,
     ];
